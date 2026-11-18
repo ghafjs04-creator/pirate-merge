@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유닛 합성</title>
+<script>
+// ===== 설정: 여기 숫자만 고치면 됩니다 =====
+const CONFIG = {
+  startMineral: 60,       // 시작 미네랄. 30이면 첫 1분 반에 부대가 너무 작아 무너지는 판이 많았음 (풀제약 3분 생존 9/20 → 60이면 18~19/20)
+  // 수입: 자동 수입은 여기, 일반 적 처치 보상은 enemy.reward, 보스 보상은 stages[].boss.reward / finalBoss.reward, 이벤트 보상은 eventPool.rewards
+  mineralPerSec: 0.8,     // 초당 자동 수입 (이전 2의 40%)
+  incomeStats: { key: 'F2', window: 60 },   // 개발용 수입 통계: 켜고 끄는 키, 집계 기간(초)
+  citizenCost: 10,        // 시민(9급) 뽑기 비용
+  premium: {              // 고급 시민 뽑기: 비용과 나오는 등급별 확률 (grade = 순위: 1=9급, 2=8급, 3=7급)
+    cost: 40,
+    odds: [ { grade: 1, p: 0.55 }, { grade: 2, p: 0.35 }, { grade: 3, p: 0.10 } ],
+  },
+  supply: {               // 인구수: 동시에 보유할 수 있는 유닛 수
+    base: 20,             // 기본
+    step: 5,              // 한 번 늘릴 때 +5
+    baseCost: 100,        // 첫 확장 가격
+    costGrowth: 1.5,      // 살 때마다 가격 ×1.5
+    max: 60,              // 최대
+  },
+  // 등급은 내부에서 순위 숫자로 계산: 1=9급, 2=8급 … 9=1급, 10=특급, 11=전설
+  maxGrade: 11,
+  merge: {
+    // 결과 순위 = ceil(두 순위의 평균) + α (최대 maxGrade). α는 +1 또는 +2
+    plus2: 0.2,           // α = +2 확률 (나머지 80%는 +1). +1이 기본 템포, +2는 행운. 불운 보정 없음
+    maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
+  },
+  autoMerge: { on: false, upTo: 3 },  // 자동 합성 기본값: upTo = 이 순위 이하(3 = 7급 이하)끼리 자동 합성
+  grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
+    { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
+    { name: '8급',  mark: '8',  color: '#8bc34a', units: [ { name: '창병', role: 'melee', group: 'infantry' }, { name: '석궁병', role: 'ranged', group: 'mech' }, { name: '견습술사', role: 'ranged', group: 'psionic' } ] },
+    { name: '7급',  mark: '7',  color: '#4caf50', units: [ { name: '검사', role: 'melee', group: 'infantry' }, { name: '궁수', role: 'ranged', group: 'air' }, { name: '투창병', role: 'ranged', group: 'mech' } ] },
+    { name: '6급',  mark: '6',  color: '#00bcd4', units: [ { name: '기사', role: 'melee', group: 'infantry' }, { name: '장궁병', role: 'ranged', group: 'air' }, { name: '염동술사', role: 'ranged', group: 'psionic' } ] },
+    { name: '5급',  mark: '5',  color: '#2196f3', units: [ { name: '성기사', role: 'melee', group: 'infantry' }, { name: '마법사', role: 'ranged', group: 'psionic' }, { name: '저격수', role: 'ranged', group: 'mech' } ] },
+    { name: '4급',  mark: '4',  color: '#3f51b5', units: [ { name: '광전사', role: 'melee', group: 'infantry' }, { name: '화염술사', role: 'ranged', group: 'mech' }, { name: '그리폰기수', role: 'melee', group: 'air' } ] },
+    { name: '3급',  mark: '3',  color: '#9c27b0', units: [ { name: '용기사', role: 'melee', group: 'air' }, { name: '대마법사', role: 'ranged', group: 'psionic' }, { name: '사냥꾼', role: 'ranged', group: 'infantry' } ] },
+    { name: '2급',  mark: '2',  color: '#ec407a', units: [ { name: '검성', role: 'melee', group: 'infantry' }, { name: '대현자', role: 'ranged', group: 'psionic' }, { name: '강철거인', role: 'melee', group: 'mech' } ] },
+    { name: '1급',  mark: '1',  color: '#ffd600', units: [ { name: '수호신', role: 'melee', group: 'psionic' }, { name: '천궁수', role: 'ranged', group: 'air' }, { name: '마도전차', role: 'ranged', group: 'mech' } ] },
+    { name: '특급', mark: '특', color: '#f44336', units: [ { name: '전쟁신', role: 'melee', group: 'infantry' }, { name: '창조주', role: 'ranged', group: 'psionic' }, { name: '천공룡', role: 'melee', group: 'air' } ] },
+    { name: '전설', mark: '전', color: '#ff9800', units: [ { name: '영웅왕', role: 'melee', group: 'infantry' }, { name: '기계신', role: 'ranged', group: 'mech' }, { name: '불사조', role: 'melee', group: 'air' }, { name: '초월자', role: 'ranged', group: 'psionic' } ] },
+  ],
+  legendLimit: 1,         // 전설은 동시에 이 수까지만. 넘치면 합성 결과를 특급으로 낮춤
+  // 전설 강화 상점: 기지 근처 오브젝트를 누르면 열림. 전설 유닛에만 적용 (지금 있는 전설, 앞으로 나올 전설 모두)
+  legendShop: {
+    pos: [215, 985],
+    items: [
+      { id: 'armor', name: '불굴', desc: '받는 피해 -8% / 레벨', per: 0.08, maxLevel: 5, baseCost: 300, costGrowth: 1.7 },
+      { id: 'regen', name: '재생', desc: '초당 최대 체력 1% 회복 / 레벨 (피격 중에도)', per: 0.01, maxLevel: 5, baseCost: 250, costGrowth: 1.7 },
+      { id: 'atk',   name: '패왕', desc: '공격력 +15% / 레벨', per: 0.15, maxLevel: 5, baseCost: 300, costGrowth: 1.7 },
+    ],
+  },
+  // 등급별 기본 능력치 (위에서부터 순위 1 = 9급)
+  //  체력,  공격력, 초당공격, 사거리(px), 이동속도(px/초)
+  stats: [
+    [   50,     5,  1.00,      90,      40 ],
+    [   90,     9,  1.05,      95,      42 ],
+    [  160,    16,  1.10,     100,      44 ],
+    [  280,    28,  1.15,     105,      46 ],
+    [  480,    48,  1.20,     110,      48 ],
+    [  820,    80,  1.25,     115,      50 ],
+    [ 1400,   135,  1.30,     120,      52 ],
+    [ 2400,   230,  1.35,     125,      54 ],
+    [ 4100,   390,  1.40,     130,      56 ],
+    [ 7000,   660,  1.50,     140,      60 ],
+    [12000,  1100,  1.60,     150,      62 ],
+  ],
+  // 근거리/원거리 보정 배율 (기본 능력치에 곱함)
+  roles: {
+    melee:  { label: '근거리', hp: 1.4, atk: 1.0, range: 0.2 },
+    ranged: { label: '원거리', hp: 0.7, atk: 0.9, range: 1.0 },
+  },
+  enemy: {                // 일반 적 기본값 (지점의 enemyMul을 곱함)
+    spawnEvery: 2.5,      // 몇 초마다 1마리
+    hp: 45, atk: 4, aps: 0.8, range: 18, speed: 32,
+    growthPerMin: 0.2,    // 지점이 활성화된 뒤 1분마다 체력/공격력 +20%
+    growthSoftCap: 3,     // 강화 배율이 이 값에 닿으면 (10분) 그 뒤로는 growthAfterCap으로 느리게 오름. 무한 강화로 버티던 판이 말라 죽던 문제
+    growthAfterCap: 0.05, // 소프트 상한 뒤 1분마다 +5%
+    reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
+    bounty: 0,            // 현상금 카드 장수. 보상 × (1 + bounty), 곱이 아니라 합으로 쌓임
+    fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
+    finalAfterCap: 0.15,  // 최종 단계에서는 ×3 이후에도 분당 +15% (못 잡는 최종 보스 앞에서 판이 끝없이 늘어지지 않게)
+    locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
+  },
+  // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
+  stages: [
+    { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1,   boss: { hp:   900, atk:   25, reward:   60 } },
+    { pos: [ 350,  540], buildingHp:  2500, enemyMul: 2.5, boss: { hp:  3000, atk:   70, reward:  150 } },
+    { pos: [ 870,  830], buildingHp:  7000, enemyMul: 6,   boss: { hp:  9000, atk:  180, reward:  400 } },
+    { pos: [ 430,  150], buildingHp: 20000, enemyMul: 15,  boss: { hp: 26000, atk:  450, reward: 1000 } },
+    { pos: [1140,  510], buildingHp: 55000, enemyMul: 35,  boss: { hp: 70000, atk: 1100, reward: 2500 } },
+  ],
+  finalBoss: { pos: [1040, 50], hp: 200000, atk: 2500, reward: 0 },
+  finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
+  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25 },  // regenStep: 재생 보스는 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
+  // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
+  groups: {
+    infantry: { label: '보병',     icon: '🗡️', color: '#f5f5f5' },
+    mech:     { label: '기계',     icon: '⚙️', color: '#ffb74d' },
+    air:      { label: '비행',     icon: '🦅', color: '#4dd0e1' },
+    psionic:  { label: '사이오닉', icon: '🔮', color: '#f06292' },
+  },
+  upgrades: {
+    atkPerLevel: 0.10,    // 공격 업그레이드 1레벨당 공격력 +10%
+    defPerLevel: 0.10,    // 방어 업그레이드 1레벨당 받는 피해 ÷(1 + 0.1×레벨)
+    baseCost: 40,         // 0→1레벨 비용
+    costGrowth: 1.6,      // 레벨마다 비용 ×1.6
+    maxLevel: 10,
+  },
+  potion: { baseCost: 60, costGrowth: 1.3, cooldown: 20 },  // 전체 회복 포션: 쓸 때마다 가격 ×1.3, 재사용 대기 20초
+  // 이벤트 오브젝트: 판마다 시드로 개수, 위치, 요구 유닛, 보상을 정함 (각 1회 발동)
+  // reward = { mineral: 양 } | { upgrade: 'atk' 또는 'def' } (요구 유닛 그룹 +1레벨) | { unit: 순위 } (5 = 5급, 7 = 3급 유닛 지급)
+  eventPool: {
+    count: [3, 5],        // 최소~최대 개수
+    needMaxGrade: 6,      // 요구 유닛은 순위 1~6(9급~4급) 유닛 이름 중에서
+    names: [ '보물상자', '제단', '비석', '고대 둥지', '버려진 공방', '신비한 샘', '잊힌 유적' ],
+    rewards: [ { mineral: 300 }, { mineral: 600 }, { upgrade: 'atk' }, { upgrade: 'def' }, { unit: 5 }, { unit: 7 } ],
+  },
+
+  // ===== 로그라이크 =====
+  // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
+  // 시작 조건 카드: 시작 화면에서 시드로 정해진 3장(종류별 1장씩) 중 1장 선택. type = safe | balanced | gamble
+  conditionTypes: {
+    safe:     { label: '안정형', color: '#81c784' },   // 작은 장점
+    balanced: { label: '균형형', color: '#64b5f6' },   // 장점 + 단점
+    gamble:   { label: '도박형', color: '#ff8a65' },   // 큰 단점 + 큰 장점
+  },
+  conditions: [
+    { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
+    { type: 'safe', name: '숙련 조교',   desc: '보병 공격 +1', apply: g => g.up('infantry', 'atk') },
+    { type: 'safe', name: '튼튼한 성벽', desc: '기지 최대 체력 +500', apply: g => { g.base.maxHp += 500; g.base.hp = g.base.maxHp; } },
+    { type: 'safe', name: '넉넉한 막사', desc: '기본 인구 +3', apply: g => { g.cfg.supply.base += 3; } },
+    { type: 'gamble', name: '배수의 진', desc: '기지 체력 ×0.3, 모든 그룹 공격 +3', apply: g => {
+        g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.3); Object.keys(g.cfg.groups).forEach(k => g.up(k, 'atk', 3)); } },
+    { type: 'gamble', name: '일확천금',  desc: '시작 미네랄 +600, 미네랄 증가 ×0.5', apply: g => { g.mineral(600); g.cfg.mineralPerSec *= 0.5; } },
+    { type: 'gamble', name: '검은 거래', desc: '합성 +2 확률 +30%p, 일반 적 체력 ×1.6', apply: g => { g.cfg.merge.plus2 += 0.30; g.cfg.enemy.hp *= 1.6; } },
+    { type: 'gamble', name: '원작의 손맛', desc: '합성 +2 확률 80%, 대신 일반 적 체력 +25%', apply: g => { g.cfg.merge.plus2 = 0.8; g.cfg.enemy.hp *= 1.25; } },
+    { type: 'gamble', name: '소수 정예', desc: '인구 최대 25로 고정, 모든 그룹 공격·방어 +2', apply: g => {
+        g.cfg.supply.max = 25; g.cfg.supply.base = Math.min(g.cfg.supply.base, 25);
+        Object.keys(g.cfg.groups).forEach(k => { g.up(k, 'atk', 2); g.up(k, 'def', 2); }); } },
+    { type: 'balanced', name: '부유한 시작', desc: '시작 미네랄 +150, 미네랄 증가 ×0.8', apply: g => { g.mineral(150); g.cfg.mineralPerSec *= 0.8; } },
+    { type: 'balanced', name: '강행군',     desc: '적이 더 자주 나옴(간격 ×0.8), 처치 보상 ×1.5', apply: g => { g.cfg.enemy.spawnEvery *= 0.8; g.cfg.enemy.reward *= 1.5; } },
+    { type: 'balanced', name: '좁은 막사',   desc: '기본 인구 -5, 인구 확장 가격 ×0.6', apply: g => { g.cfg.supply.base -= 5; g.cfg.supply.baseCost *= 0.6; } },
+    { type: 'balanced', name: '정예 출신',   desc: '8급 유닛 2마리로 시작, 시민 뽑기 비용 +5', apply: g => { g.unit(2); g.unit(2); g.cfg.citizenCost += 5; } },
+    { type: 'balanced', name: '허약한 기지', desc: '기지 체력 ×0.6, 본진 회복량 ×2', apply: g => { g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.6); g.cfg.battle.regen.perSec *= 2; } },
+    { type: 'balanced', name: '도박사',     desc: '합성 +2 확률 +20%p, 대신 일반 적 공격력 +15%', apply: g => { g.cfg.merge.plus2 += 0.20; g.cfg.enemy.atk *= 1.15; } },
+    { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
+    { type: 'balanced', name: '사나운 땅',   desc: '적 이동속도 ×1.3, 보스 처치 보상 ×1.5', apply: g => {
+        g.cfg.enemy.speed *= 1.3; g.cfg.stages.forEach(s => { s.boss.reward = Math.round(s.boss.reward * 1.5); }); } },
+  ],
+  // 추가 제약 (시작 화면에서 원하는 만큼 켬). mult = 켤 때 점수 배율에 더해지는 값
+  // 점수 = scoreBase ÷ 클리어 시간(초) × (1 + 켠 제약 mult 합)
+  scoreBase: 1000000,
+  constraints: [
+    { name: '사나운 적',   desc: '적·보스 공격력 +20%', mult: 0.2, apply: g => {
+        g.cfg.enemy.atk *= 1.2; g.cfg.stages.forEach(s => { s.boss.atk *= 1.2; }); g.cfg.finalBoss.atk *= 1.2; } },
+    { name: '단단한 적',   desc: '적·보스·건물 체력 +30%', mult: 0.25, apply: g => {
+        g.cfg.enemy.hp *= 1.3; g.cfg.stages.forEach(s => { s.boss.hp *= 1.3; s.buildingHp = Math.round(s.buildingHp * 1.3); }); g.cfg.finalBoss.hp *= 1.3; } },
+    { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
+    { name: '좁은 땅',     desc: '인구 최대 -5', mult: 0.15, apply: g => { g.cfg.supply.max -= 5; g.cfg.supply.base = Math.min(g.cfg.supply.base, g.cfg.supply.max); } },
+    { name: '가난',       desc: '미네랄 증가 ×0.75', mult: 0.2, apply: g => { g.cfg.mineralPerSec *= 0.75; } },
+    { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
+    // 후반 버티기를 벌줌: 보스 강화는 시간만 늘리고 전체 강화는 중반 붕괴를 늘려서, 4번 지점부터의 강화 속도를 올림 (봇 측정 풀제약 50% → 25%, 패배 전부 4~5번)
+    { name: '끝없는 증원', desc: '4번 지점부터 적 강화가 ×3 이후에도 분당 +15%', mult: 0.25, apply: g => { g.cfg.enemy.lateGrowth = { fromStage: 3, perMin: 0.15 }; } },
+  ],
+  // 보스 보상 카드: 보스를 잡으면 3장 중 1장 선택
+  cards: [
+    { name: '보병 훈련',     desc: '보병 공격 +2', apply: g => g.up('infantry', 'atk', 2) },
+    { name: '기계 장갑',     desc: '기계 방어 +2', apply: g => g.up('mech', 'def', 2) },
+    { name: '비행 편대',     desc: '비행 공격·방어 +1', apply: g => { g.up('air', 'atk'); g.up('air', 'def'); } },
+    { name: '사이오닉 각성', desc: '사이오닉 공격 +2', apply: g => g.up('psionic', 'atk', 2) },
+    { name: '전군 정비',     desc: '모든 그룹 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
+    { name: '행운의 합성',   desc: '합성 +2 확률 +20%p (중복 가능, 최대 90%)', apply: g => { g.cfg.merge.plus2 += 0.20; } },
+    { name: '광산 확장',     desc: '미네랄 증가 ×1.5', apply: g => { g.cfg.mineralPerSec *= 1.5; } },
+    { name: '현상금',        desc: '일반 적 처치 보상 +100% (중복 시 합산)', apply: g => { g.cfg.enemy.bounty += 1; } },
+    { name: '보스 사냥꾼',   desc: '보스 처치 보상 ×2', apply: g => {
+        g.cfg.stages.forEach(s => { s.boss.reward *= 2; }); g.cfg.finalBoss.reward *= 2; g.enemies.forEach(e => { if (e.boss) e.reward *= 2; }); } },
+    { name: '징병 할인',     desc: '시민 뽑기 비용 ×0.7', apply: g => { g.cfg.citizenCost = Math.max(1, Math.round(g.cfg.citizenCost * 0.7)); } },
+    { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
+    { name: '응급 키트',     desc: '포션 재사용 대기 ×0.5', apply: g => { g.cfg.potion.cooldown *= 0.5; } },
+    { name: '약초 재배',     desc: '포션 기본 가격 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; } },
+    { name: '막사 증축',     desc: '기본 인구 +5, 인구 최대 +10', apply: g => { g.cfg.supply.base += 5; g.cfg.supply.max += 10; } },
+    { name: '귀족 징병',     desc: '고급 시민 확률 9급/8급/7급 35/45/20%', apply: g => {
+        g.cfg.premium.odds = [ { grade: 1, p: 0.35 }, { grade: 2, p: 0.45 }, { grade: 3, p: 0.20 } ]; } },
+    { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
+    { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
+        g.cfg.battle.regen.perSec *= 2; } },
+    { name: '성벽 보강',     desc: '기지 최대 체력 +1000, 완전 회복', apply: g => { g.base.maxHp += 1000; g.base.hp = g.base.maxHp; } },
+  ],
+  // 보스 특성: 보스마다 1개, 시드로 정해지고 판 시작부터 공개. hp/atk/speed/aps = 배율, range = 사거리,
+  // regen = 초당 최대체력 비율 회복, thorns = 받은 피해 중 공격자에게 되돌리는 비율, armor = 피해 감소 비율, summon = 몇 초마다 졸개 소환
+  // 기준: 어떤 특성이든 최종 보스 공략에 필요한 특급이 '특성 없음' 대비 1~2기 이내로 늘어나게 (시뮬레이션으로 맞춘 값)
+  bossTraits: [
+    { name: '거대',   desc: '체력 ×1.35',                 hp: 1.35 },
+    { name: '광폭',   desc: '공격력 ×1.3',                atk: 1.3 },
+    { name: '신속',   desc: '이동 ×1.5, 공격 속도 ×1.15', speed: 1.5, aps: 1.15 },
+    { name: '재생',   desc: '초당 최대 체력 0.6% 회복',   regen: 0.006 },
+    { name: '저격',   desc: '사거리 130',                 range: 130 },
+    { name: '가시',   desc: '받은 피해 12% 반사',          thorns: 0.12 },
+    { name: '강철',   desc: '받는 피해 -20%',             armor: 0.2 },
+    { name: '소환사', desc: '5초마다 졸개 소환',           summon: 5 },
+  ],
+  eventRadius: 20,        // 요구 유닛이 오브젝트에서 이 거리 안에 들어오면 발동
+  battle: {
+    size: 1200,           // 전장(월드) 크기(px)
+    view: 600,            // 화면에 한 번에 보이는 크기(px). size보다 작으면 카메라/미니맵으로 이동
+    base: [80, 1120],     // 아군 기지 (왼쪽 아래)
+    baseHp: 2000,         // 기지 체력
+    guardRadius: 160,     // 대기 중일 때 기지에서 이 거리 안의 적만 공격
+    regen: { radius: 160, perSec: 0.05 },  // 본진 회복: 반경(px) 안에서 싸우는 중에도 초당 최대체력의 5%. 적 성장이 회복을 넘어설 때만 유닛이 죽음
+    zoneWarn: { threshold: 0, smooth: 2, cooldown: 15 },  // 본진 열세 경고: 구역 안 유닛이 받는 피해가 회복 능력보다 크면 (smooth초 평균, 최대체력 합 대비), 경고는 cooldown초마다 최대 1번
+  },
+};
+</script>
+<style>
+  :root { --bg:#14161b; --panel:#1e2129; --text:#e8e8e8; --muted:#8a8f99; --accent:#4f8cff; --danger:#e5484d; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; gap: 12px;
+         grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+         grid-template-areas: "head head" "units field" "up field" "run field" "log field"; align-items: start; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "field" "run" "up" "units" "log"; } }
+  section { background: var(--panel); border-radius: 10px; padding: 12px; min-width: 0; }
+  header { grid-area: head; display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  button { background: var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.mode { background:#333845; }
+  button.mode.on { background: var(--danger); }
+  button.mode.on#hold { background: var(--accent); }
+  label { display:inline-flex; align-items:center; gap:4px; }
+  input[type=number] { width: 3.5em; background:#262a34; color:var(--text); border:1px solid #3a3f4b; border-radius:6px; padding:4px; font-size:15px; }
+  #mineral { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .preview { font-size: 14px; color: var(--muted); }
+  .preview .low { color: var(--danger); font-weight: 700; }
+  .stat { color: var(--muted); font-variant-numeric: tabular-nums; width: 100%; }
+  .stat b { color: var(--text); font-weight: 600; }
+  #fieldBox { grid-area: field; padding: 8px; }
+  #field { display:block; width:100%; aspect-ratio: 1; max-width: 100%; background:#0f1a14; border-radius: 6px; }
+  #unitBox { grid-area: units; }
+  #logBox { grid-area: log; }
+  #units { list-style:none; margin:0; padding:0; display:grid; gap:6px; max-height:40vh; overflow:auto; }
+  #units li { padding:6px 10px; border-radius:6px; border:2px solid transparent; cursor:pointer; background:#262a34; }
+  #units li.sel { border-color:#fff; }
+  #units small { color: var(--muted); }
+  #log { margin:0; padding-left:18px; max-height:25vh; overflow:auto; color:var(--muted); }
+  #log li:first-child { color: var(--text); }
+  .overlay { position: fixed; inset: 0; background: #000d; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center; padding: 16px; z-index: 4; overflow: auto; }
+  .overlay[hidden] { display: none; }
+  .overlay h1 { margin: 0; font-size: 40px; }
+  .overlay p { margin: 0; white-space: pre-line; color: var(--muted); }
+  .overlay input { background:#262a34; color:var(--text); border:1px solid #3a3f4b; border-radius:6px; padding:6px 8px; font-size:16px; width: 9em; text-transform: uppercase; }
+  .cond { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 420px; }
+  .cond li { background: var(--panel); border-radius: 8px; padding: 8px 12px; text-align: left; }
+  .cond small, #runBox small { color: var(--muted); }
+  .cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .cards button { width: min(220px, 100%); background: var(--panel); border: 1px solid #ffd54f; text-align: left; display: grid; gap: 4px; padding: 12px; }
+  .cards button small { color: var(--muted); }
+  .cards button.on { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+  .overlay button.sub { background: #333845; }
+  .cons { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; }
+  .cons label { background: var(--panel); padding: 8px 12px; border-radius: 8px; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+  .cons small { color: var(--muted); }
+  #runBox { grid-area: run; }
+  #runBox ul, #runBox ol { margin: 4px 0 8px; padding-left: 18px; }
+  #runBox h3 { margin: 8px 0 0; font-size: 14px; }
+  #field { cursor: crosshair; touch-action: none; }   /* 전장 위 드래그는 스크롤 대신 박스 선택 */
+  .squads { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px; color: var(--muted); font-size: 13px; }
+  .squads button { padding:4px 10px; font-size:13px; background:#333845; }
+  .hint { margin: -4px 0 8px; color: var(--muted); font-size: 13px; }
+  .fieldbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; color: var(--muted); font-size: 13px; }
+  .fieldbar button { padding:4px 10px; font-size:13px; background:#333845; }
+  #upBox { grid-area: up; }
+  .uprow { display:grid; grid-template-columns: 1fr auto auto; gap:6px; align-items:center; margin-bottom:6px; }
+  .uprow button { padding:6px 10px; font-size:13px; font-variant-numeric: tabular-nums; }
+  #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 5;
+           background:#2b2f3a; border:1px solid #ffd54f; color:var(--text); padding:10px 16px; border-radius:10px; max-width: calc(100% - 32px); }
+  #toast[hidden] { display: none; }
+  #incomeStats { position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 6; background: #000c; color: #cfd3dc;
+                 font: 12px/1.5 ui-monospace, monospace; padding: 8px 10px; border-radius: 8px; white-space: pre; pointer-events: none; }
+  #incomeStats[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span>💎 미네랄 <span id="mineral">0</span></span>
+    <span>유닛 <b id="pop"></b></span>
+    <button id="supply"></button>
+    <button id="buy">시민 뽑기 (<span id="cost"></span>)</button>
+    <button id="premium">고급 시민 (<span id="pcost"></span>)</button>
+    <button id="merge" disabled>선택한 2마리 합성</button>
+    <span id="mergePreview" class="preview"></span>
+    <button id="potion">회복 포션</button>
+    <button id="attack" class="mode">공격</button>
+    <button id="hold" class="mode on">후퇴</button>
+    <label><input type="checkbox" id="autoOn"> 자동 합성</label>
+    <label><select id="autoUpTo"></select> 이하</label>
+    <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 적 강도 ×<b id="power">1.00</b></span>
+  </header>
+  <section id="fieldBox">
+    <div class="fieldbar"><button id="dragMode"></button><span>오른쪽 아래 미니맵을 눌러 이동 · PC는 Shift+드래그로 박스 선택</span></div>
+    <canvas id="field"></canvas>
+  </section>
+  <section id="unitBox">
+    <h2>유닛 (<span id="count">0</span>) · 선택 <span id="selCount">0</span></h2>
+    <p class="hint">목록 클릭이나 전장 박스 드래그로 선택 → 전장 빈 곳을 누르면 이동. 2마리를 고르면 합성.</p>
+    <div class="squads">
+      <button id="selAll">전체 선택</button>
+      <button id="selNone">선택 해제</button>
+      <span>부대 지정</span>
+      <button data-assign="1">1</button><button data-assign="2">2</button><button data-assign="3">3</button>
+      <span>부대 선택</span>
+      <button data-squad="1"></button><button data-squad="2"></button><button data-squad="3"></button>
+    </div>
+    <ul id="units"></ul>
+  </section>
+  <section id="upBox">
+    <h2>그룹 업그레이드</h2>
+    <div id="ups"></div>
+  </section>
+  <section id="runBox">
+    <h2>이번 판 · 시드 <span id="seedShow">-</span></h2>
+    <h3>시작 조건 · 제약</h3><ul id="condList"></ul>
+    <h3>보스 특성</h3><ul id="traitList"></ul>
+    <h3>강화 카드</h3><ol id="cardList"></ol>
+  </section>
+  <section id="logBox">
+    <h2>합성 로그</h2>
+    <ol id="log" reversed></ol>
+  </section>
+</main>
+<div id="start" class="overlay">
+  <h1>유닛 합성</h1>
+  <div><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
+  <p>시작 조건 카드 1장을 고르세요</p>
+  <div id="condCards" class="cards"></div>
+  <button id="condReroll" class="sub">다시 뽑기 (1회)</button>
+  <p>추가 제약 — 켤수록 점수 배율이 올라가요</p>
+  <div id="constraints" class="cons"></div>
+  <p id="multText"></p>
+  <p id="bestText"></p>
+  <button id="go">시작</button>
+</div>
+<div id="pick" class="overlay" hidden>
+  <h1>보스 처치!</h1>
+  <p>강화 카드 1장을 고르세요</p>
+  <div id="cards" class="cards"></div>
+</div>
+<div id="shop" class="overlay" hidden>
+  <h1>전설 상점</h1>
+  <p id="shopNow"></p>
+  <div id="shopItems" class="cards"></div>
+  <button id="shopClose" class="sub">닫기</button>
+</div>
+<div id="over" class="overlay" hidden>
+  <h1 id="overTitle"></h1>
+  <p id="overText"></p>
+  <button id="restart">다시 시작</button>
+</div>
+<div id="toast" hidden></div>
+<div id="incomeStats" hidden></div>
+<script>
+const B = CONFIG.battle, W = B.size, [BX, BY] = B.base, STAGES = CONFIG.stages, FINAL = STAGES.length, V = Math.min(B.view, B.size);
+const cam = { x: 0, y: W - V };   // 카메라 왼쪽 위 (처음엔 기지 쪽)
+let dragMode = 'camera';
+let mineral = CONFIG.startMineral;
+let units = [];          // 아군 (전장 위 유닛 = 목록의 유닛)
+let enemies = [];        // 일반 적 + 보스
+let selected = [];       // 선택한 유닛 id (최대 2)
+let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
+let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTimer = 0, kills = 0, flashes = [], state = 'play';
+const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
+const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
+const auto = { ...CONFIG.autoMerge };
+const levels = Object.fromEntries(Object.keys(CONFIG.groups).map(g => [g, { atk: 0, def: 0 }]));
+let events = [];         // 판 시작 때 시드로 정해짐
+const SHOP = CONFIG.legendShop, shop = { x: SHOP.pos[0], y: SHOP.pos[1] };
+const legendLv = Object.fromEntries(SHOP.items.map(i => [i.id, 0]));
+const legendVal = id => SHOP.items.find(i => i.id === id).per * legendLv[id];
+const legendCost = it => Math.round(it.baseCost * it.costGrowth ** legendLv[it.id]);
+function renderShop() {
+  const legend = units.find(u => u.grade === LEGEND);
+  $('shopNow').textContent = legend ? `현재 전설: ${legend.name}` : '지금은 전설 유닛이 없어요 (강화는 미리 사 둘 수 있어요)';
+  const box = $('shopItems');
+  box.innerHTML = '';
+  for (const it of SHOP.items) {
+    const lv = legendLv[it.id], max = lv >= it.maxLevel, c = legendCost(it), b = document.createElement('button');
+    b.innerHTML = `<b>${it.name} Lv${lv}/${it.maxLevel}</b><small>${it.desc}</small><span>${max ? '최대' : `💎 ${c}`}</span>`;
+    b.disabled = max || mineral < c;
+    b.onclick = () => { if (b.disabled) return; mineral -= c; legendLv[it.id]++; renderShop(); };
+    box.appendChild(b);
+  }
+}
+function openShop() { $('shop').hidden = false; renderShop(); }
+let run = null, cardRng = null, pendingPicks = 0;
+const G = {   // 시작 조건/카드의 apply(g)에 넘기는 도구
+  cfg: CONFIG, base,
+  get enemies() { return enemies; },
+  mineral(n) { earn(n, 'other'); },
+  up(group, kind, n = 1) { levels[group][kind] = Math.min(CONFIG.upgrades.maxLevel, levels[group][kind] + n); },
+  unit(grade) { units.push(makeUnit(grade)); renderList(); },
+};
+let potionUses = 0, potionCd = 0, supplyBuys = 0, drag = null;
+const squads = { 1: [], 2: [], 3: [] };   // 부대별 유닛 id
+
+const $ = id => document.getElementById(id);
+const rand = n => Math.random() * n;
+
+function pickTable(table, key = 'add') {
+  let r = Math.random();
+  for (const o of table) { if ((r -= o.p) < 0) return o[key]; }
+  return table[table.length - 1][key]; // 확률 합이 1 미만일 때 대비
+}
+
+const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
+const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
+const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
+const popCap = () => Math.min(CONFIG.supply.max, CONFIG.supply.base + CONFIG.supply.step * supplyBuys);
+const supplyCost = () => Math.round(CONFIG.supply.baseCost * CONFIG.supply.costGrowth ** supplyBuys);
+const canSpawn = () => units.length < popCap() && state === 'play';
+function typeInfo(name) {
+  for (let i = 0; i < CONFIG.grades.length; i++) {
+    const t = CONFIG.grades[i].units.find(u => u.name === name);
+    if (t) return { grade: i + 1, ...t };
+  }
+}
+
+const gradeName = g => CONFIG.grades[g - 1].name;
+const LEGEND = CONFIG.maxGrade;
+
+const plus2Chance = () => Math.min(CONFIG.merge.maxPlus2, CONFIG.merge.plus2);
+function mergeOutcomes(a, b) {   // 가능한 결과와 확률 (미리보기와 실제 합성이 같이 씀)
+  const base = Math.ceil((a + b) / 2), p2 = plus2Chance(), max = CONFIG.maxGrade;
+  const out = [ { g: Math.min(max, base + 1), p: 1 - p2 }, { g: Math.min(max, base + 2), p: p2 } ];
+  return out[0].g === out[1].g ? [ { g: out[0].g, p: 1 } ] : out.filter(o => o.p > 0);
+}
+function mergeResult(a, b) {   // ceil(평균) + (+1 또는 +2), 최대 순위로 제한
+  const two = Math.random() < plus2Chance();
+  return Math.min(CONFIG.maxGrade, Math.ceil((a + b) / 2) + (two ? 2 : 1));
+}
+
+function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
+  const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length))];
+  const [hp, atk, aps, range, speed] = CONFIG.stats[grade - 1], r = CONFIG.roles[t.role];
+  return { id: nextId++, grade, name: t.name, role: t.role, group: t.group, maxHp: hp * r.hp, hp: hp * r.hp,
+           atk: atk * r.atk, aps, range: range * r.range, speed, x, y, cd: 0 };
+}
+
+const curStage = () => STAGES[Math.min(stage, FINAL - 1)];   // 최종 보스 단계에선 5번 지점 기준
+function enemyMul() {   // 지점 배율 × 시간 강화 (소프트 상한)
+  const e = CONFIG.enemy, m = stageTime / 60, capMin = (e.growthSoftCap - 1) / e.growthPerMin;
+  let after = e.lateGrowth && stage >= e.lateGrowth.fromStage ? e.lateGrowth.perMin : e.growthAfterCap;   // 끝없는 증원 제약
+  if (stage === FINAL) after = Math.max(after, e.finalAfterCap);
+  const g = m <= capMin ? 1 + e.growthPerMin * m : e.growthSoftCap + after * (m - capMin);
+  return curStage().enemyMul * g;
+}
+function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5번 지점 자리에서 계속 나옴
+  const e = CONFIG.enemy, k = enemyMul();
+  if (enemies.filter(a => !a.boss).length >= e.fieldCap) return;   // 필드 상한
+  enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
+                 reward: e.reward * (1 + e.bounty) * curStage().enemyMul, x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+}
+function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지 앞 near, 활성 지점 앞 far
+  const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos;
+  const r = Math.min(1, Math.hypot(e.x - BX, e.y - BY) / Math.hypot(sx - BX, sy - BY));
+  return L.near + (L.far - L.near) * r;
+}
+function spawnBoss(i) { // i === FINAL 이면 최종 보스
+  const s = i === FINAL ? CONFIG.finalBoss : STAGES[i].boss, [x, y] = i === FINAL ? CONFIG.finalBoss.pos : STAGES[i].pos, c = CONFIG.boss;
+  const hx = i === FINAL ? x : Math.max(20, x - 30);  // 건물 옆에 서 있음
+  const t = run.traits[i];   // 시드로 정해진 특성
+  enemies.push({ boss: true, final: i === FINAL, stage: i, trait: t, hp: s.hp * (t.hp || 1), maxHp: s.hp * (t.hp || 1), atk: s.atk * (t.atk || 1),
+                 aps: c.aps * (t.aps || 1), range: t.range || c.range, speed: c.speed * (t.speed || 1), reward: s.reward,
+                 armor: t.armor || 0, thorns: t.thorns || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
+                 x: hx, y, hx, hy: y, cd: 0 });
+}
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function nearest(a, list) {
+  let best = null, bd = Infinity;
+  for (const b of list) { const d = dist(a, b); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function moveTo(a, x, y, dt) {
+  const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
+  if (d < 1) return;
+  const s = Math.min(d, a.speed * dt);
+  a.x += dx / d * s; a.y += dy / d * s;
+}
+function fight(a, t, dt, color) {
+  if (dist(a, t) > a.range) return moveTo(a, t.x, t.y, dt);
+  if (a.cd > 0) return;
+  t.hitAt = playTime;
+  let dmg = a.atk * upMul(a, 'atk') / upMul(t, 'def') * (1 - (t.armor || 0));   // 그룹 업그레이드는 매번 계산해서 기존 유닛에도 적용
+  if (a.grade === LEGEND) dmg *= 1 + legendVal('atk');     // 전설 상점 강화
+  if (t.grade === LEGEND) dmg *= 1 - legendVal('armor');
+  t.hp -= dmg; t.dmgIn = (t.dmgIn || 0) + dmg;   // dmgIn: 본진 열세 계산용
+  if (t.thorns && a.id) { a.hp -= dmg * t.thorns; a.hitAt = playTime; }   // 가시 보스: 아군에게 피해 반사
+  a.cd = 1 / a.aps;
+  flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: 0.12, color });
+}
+
+function doMerge(a, b, isAuto) {
+  let g = mergeResult(a.grade, b.grade);
+  units = units.filter(u => u !== a && u !== b);
+  const capped = g === LEGEND && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit;
+  if (capped) g = LEGEND - 1;   // 전설은 정해진 수까지만: 넘치면 특급
+  units.push(makeUnit(g, a.x, a.y));   // 합성 결과는 그 자리에 등장
+  selected = selected.filter(id => id !== a.id && id !== b.id);
+  const li = document.createElement('li'), log = $('log');
+  const [lo, hi] = [a.grade, b.grade].sort((x, y) => x - y);
+  li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}`;
+  if (capped) li.style.color = '#ff9800';
+  log.prepend(li);
+  while (log.children.length > 100) log.lastChild.remove();
+  renderList();
+}
+
+// 합성 미리보기: 2마리 선택 시 가능한 결과와 확률. 높은 쪽 유닛보다 낮아지는 결과는 빨간 경고
+function renderMergePreview() {
+  const el = $('mergePreview'), pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
+  if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%`; return; }
+  const [a, b] = pair, H = Math.max(a.grade, b.grade);
+  const otherLegend = units.some(u => u.grade === LEGEND && u !== a && u !== b);
+  const parts = mergeOutcomes(a.grade, b.grade).map(o => {
+    const g = o.g === LEGEND && otherLegend ? LEGEND - 1 : o.g;   // 전설 보유 중이면 특급
+    const txt = `${gradeName(g)}${g !== o.g ? '(전설 보유)' : ''} ${Math.round(o.p * 100)}%`;
+    return g < H ? `<span class="low">${txt}</span>` : txt;
+  });
+  const warn = mergeOutcomes(a.grade, b.grade).some(o => o.g < H) ? ` <span class="low">⚠ ${gradeName(H)}보다 낮아질 수 있어요</span>` : '';
+  el.innerHTML = `→ ${parts.join(' / ')}${warn}`;
+}
+
+function autoMerge() {
+  if (!auto.on) return;
+  for (let g = 1; g <= auto.upTo; g++) {
+    const same = units.filter(u => u.grade === g);
+    if (same.length >= 2) { doMerge(same[0], same[1], true); g = 0; } // 결과가 다시 기준 등급 이하일 수 있어 처음부터
+  }
+}
+
+// ===== 수입 통계 (개발용) =====
+const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', event: '이벤트', other: '카드/조건' };
+const income = new Map();   // 게임 시간(초, 정수) → 출처별 수입
+function earn(n, src) {
+  mineral += n;
+  const s = Math.floor(playTime), b = income.get(s) || { auto: 0, kill: 0, boss: 0, event: 0, other: 0 };
+  b[src] += n;
+  income.set(s, b);
+  if (income.size > CONFIG.incomeStats.window + 5) income.delete(income.keys().next().value);   // 오래된 초부터 버림
+}
+function renderIncome() {
+  const win = CONFIG.incomeStats.window, from = playTime - win, sum = { auto: 0, kill: 0, boss: 0, event: 0, other: 0 };
+  for (const [s, b] of income) if (s >= from) for (const k in sum) sum[k] += b[k];
+  const total = Object.values(sum).reduce((a, b) => a + b, 0);
+  $('incomeStats').textContent = `최근 ${win}초 수입 (${CONFIG.incomeStats.key}로 끄기)\n`
+    + Object.entries(INCOME_SRC).map(([k, label]) => `${label.padEnd(6, ' ')} ${sum[k].toFixed(0).padStart(6)}`).join('\n')
+    + `\n합계     ${total.toFixed(0).padStart(6)}`;
+}
+addEventListener('keydown', e => {
+  if (e.key !== CONFIG.incomeStats.key) return;
+  e.preventDefault();
+  $('incomeStats').hidden = !$('incomeStats').hidden;
+  renderIncome();
+});
+
+const fmtTime = s => `${Math.floor(s / 60)}분 ${Math.floor(s % 60)}초`;
+const BEST_KEY = 'unitMerge.best';
+function loadBest() { try { return JSON.parse(localStorage.getItem(BEST_KEY)); } catch { return null; } }
+const bestScore = b => b.score ?? Math.round(CONFIG.scoreBase / Math.max(1, b.time));   // 점수 없던 예전 기록은 배율 1로 환산
+
+function endGame(win) {
+  state = win ? 'clear' : 'over';
+  $('pick').hidden = true;
+  $('overTitle').textContent = win ? '클리어!' : '게임오버';
+  const cons = run.constraints.map(c => c.name);
+  let text = `시드 ${run.seed} · ${fmtTime(playTime)} · 처치 ${kills}\n시작 조건: ${run.conditions[0].name}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
+  if (win) {   // 최고 기록 = 가장 높은 점수
+    const score = Math.round(CONFIG.scoreBase / Math.max(1, playTime) * run.mult), best = loadBest();
+    text += `\n점수 ${score}`;
+    if (!best || score > bestScore(best)) {
+      const rec = { score, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, condition: run.conditions[0].name, cards: run.cards.map(c => c.name) };
+      try { localStorage.setItem(BEST_KEY, JSON.stringify(rec)); text += '\n🏆 새 최고 기록!'; }
+      catch { text += '\n(이 브라우저에서는 기록을 저장할 수 없어요)'; }
+    } else text += `\n최고 기록: ${bestScore(best)}점 (시드 ${best.seed})`;
+  }
+  $('overText').textContent = text;
+  $('over').hidden = false;
+}
+
+// ===== 시드 =====
+function seedNum(s) {   // 문자열 → 32비트 정수
+  let h = 1779033703 ^ s.length;
+  for (const ch of s) { h = Math.imul(h ^ ch.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const rngFor = (seed, tag) => mulberry32(seedNum(seed + ':' + tag));   // 용도별로 따로 굴려서 서로 영향 없음
+function shuffle(arr, rng) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const newSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+
+// 시작 조건 카드 3장 (안정/균형/도박 1장씩). rerolls번째 뽑기까지 같은 시드 흐름으로 굴려서, 같은 시드면 다시 뽑기 결과도 같음
+function condOffer(seed, rerolls) {
+  const rng = rngFor(seed, 'cond'), used = [];
+  let offer;
+  for (let k = 0; k <= rerolls; k++) {
+    offer = Object.keys(CONFIG.conditionTypes).map(type => {
+      const all = CONFIG.conditions.filter(c => c.type === type), fresh = all.filter(c => !used.includes(c));
+      const pool = fresh.length ? fresh : all;   // 다시 뽑을 땐 가능하면 앞에서 본 카드 제외
+      return pool[Math.floor(rng() * pool.length)];
+    });
+    offer = shuffle(offer, rng);
+    used.push(...offer);
+  }
+  return offer;
+}
+
+function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (시작 조건 카드는 condOffer, 보상 카드는 cardRng)
+  const rt = rngFor(seed, 'trait'), re = rngFor(seed, 'event'), P = CONFIG.eventPool;
+  const traits = Array.from({ length: FINAL + 1 }, () => CONFIG.bossTraits[Math.floor(rt() * CONFIG.bossTraits.length)]);
+  const count = P.count[0] + Math.floor(re() * (P.count[1] - P.count[0] + 1));
+  const names = shuffle(P.names, re), needs = CONFIG.grades.slice(0, P.needMaxGrade).flatMap(g => g.units.map(u => u.name));
+  const avoid = [ { x: BX, y: BY, r: B.regen.radius + 60 }, { x: CONFIG.finalBoss.pos[0], y: CONFIG.finalBoss.pos[1], r: CONFIG.boss.guardRadius + 60 },
+                  ...STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], r: CONFIG.boss.guardRadius + 60 })) ];
+  const evs = [];
+  for (let tries = 0; evs.length < count && tries < 1000; tries++) {
+    const x = 60 + re() * (W - 120), y = 60 + re() * (W - 120);
+    if (avoid.some(a => Math.hypot(a.x - x, a.y - y) < a.r)) continue;   // 기지, 보스 근처, 다른 오브젝트와 떨어지게
+    evs.push({ name: names[evs.length % names.length], x, y, done: false,
+               need: needs[Math.floor(re() * needs.length)], reward: P.rewards[Math.floor(re() * P.rewards.length)] });
+    avoid.push({ x, y, r: 120 });
+  }
+  return { traits, events: evs };
+}
+
+const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
+function startRun(seed, cond, cons) {
+  const r = rollRun(seed);
+  run = { seed, conditions: [cond], constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
+  events = r.events;
+  cardRng = rngFor(seed, 'cards');
+  for (const c of [cond, ...cons]) c.apply(G);
+  buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 조건·제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
+  spawnBoss(0);
+  $('start').hidden = true;
+  state = 'play';
+  renderRun(); renderList();
+}
+
+function showPick() {
+  state = 'pick';   // 일시정지
+  const box = $('cards');
+  box.innerHTML = '';
+  for (const c of shuffle(CONFIG.cards, cardRng).slice(0, 3)) {
+    const b = document.createElement('button');
+    b.innerHTML = `<b>${c.name}</b><small>${c.desc}</small>`;
+    b.onclick = () => {
+      c.apply(G);
+      run.cards.push(c);
+      $('pick').hidden = true;
+      renderRun(); renderList();
+      if (--pendingPicks > 0) showPick(); else state = 'play';
+    };
+    box.appendChild(b);
+  }
+  $('pick').hidden = false;
+}
+
+function renderRun() {
+  $('seedShow').textContent = run.seed;
+  $('condList').innerHTML = run.conditions.map(c => `<li><b>${c.name}</b> <small>${CONFIG.conditionTypes[c.type].label} · ${c.desc}</small></li>`).join('')
+    + run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
+    + `<li><small>점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
+  $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
+    const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
+    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b>[${t.name}]</b> <small>${t.desc}</small></li>`;
+  }).join('');
+  $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
+}
+
+function step(dt) {
+  if (state !== 'play' || !$('shop').hidden) return;   // 카드 선택·상점이 열려 있으면 일시정지
+  playTime += dt; stageTime += dt;
+  potionCd = Math.max(0, potionCd - dt);
+  earn(CONFIG.mineralPerSec * dt, 'auto');
+  if ((spawnTimer -= dt) <= 0) { spawnEnemy(); spawnTimer = CONFIG.enemy.spawnEvery; }
+  autoMerge();
+
+  const active = buildings[stage];   // 최종 보스 단계에서는 없음
+  const targets = mode === 'attack' ? (active ? enemies.concat(active) : enemies)
+                                    : enemies.filter(e => Math.hypot(e.x - BX, e.y - BY) < B.guardRadius);
+  units.forEach((u, i) => {
+    u.cd = Math.max(0, u.cd - dt);
+    if (u.order) return followOrder(u, dt);
+    const t = nearest(u, targets);
+    if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
+    else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
+    else moveTo(u, BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16, dt); // 기지 주변 대기 자리
+  });
+  const prey = base.hp > 0 ? units.concat(base) : units;
+  for (const e of enemies) {
+    e.cd = Math.max(0, e.cd - dt);
+    if (e.boss) {  // 보스는 자기 자리 근처에 온 아군만 상대
+      if (e.regen && e.hp > 0) { const st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
+        e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt); }
+      if (e.summon && (e.summonT -= dt) <= 0) { spawnEnemy([e.x, e.y]); e.summonT = e.summon; }
+      const t = nearest(e, units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius));
+      if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
+    } else {
+      const t = nearest(e, prey);
+      if (t) fight(e, t, dt, '#ff6b6b');
+    }
+  }
+
+  const R = B.regen;   // 본진 회복 (기지가 살아 있을 때, 싸우는 중에도)
+  let dmgSum = 0, healCap = 0, hpSum = 0;
+  for (const u of units) {
+    const inZone = Math.hypot(u.x - BX, u.y - BY) < R.radius;
+    u.healing = R.perSec > 0 && base.hp > 0 && u.hp < u.maxHp && inZone;
+    if (u.healing) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * R.perSec * dt);
+    if (u.grade === LEGEND && u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * legendVal('regen') * dt);   // 전설 상점: 지속 회복
+    if (inZone) { dmgSum += u.dmgIn || 0; healCap += base.hp > 0 ? u.maxHp * R.perSec * dt : 0; hpSum += u.maxHp; }
+    u.dmgIn = 0;
+  }
+  // 본진 열세: 구역 안 피해가 회복보다 크면 원을 빨갛게, 로그로 알림 (죽기 전에 알아채게)
+  const Z = B.zoneWarn;
+  zoneTrend += ((hpSum ? (dmgSum - healCap) / dt / hpSum : -R.perSec) - zoneTrend) * Math.min(1, dt / Z.smooth);   // 받은 피해 - 회복 능력 (최대체력 합 대비 초당)
+  const losing = zoneTrend > Z.threshold;
+  if (losing && !zoneLosing && playTime - zoneWarnAt > Z.cooldown) { toast('⚠️ 본진 열세: 기지 근처 피해가 회복보다 커요'); zoneWarnAt = playTime; }
+  zoneLosing = losing;
+
+  // 겹침 밀어내기. shortcut: O(n²), 유닛이 수백 마리가 되면 격자 분할로 바꿀 것
+  const all = units.concat(enemies);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j], d = dist(a, b) || 0.01;
+    if (d < 12) { const p = (12 - d) / 2 / d, dx = (a.x - b.x) * p, dy = (a.y - b.y) * p; a.x += dx; a.y += dy; b.x -= dx; b.y -= dy; }
+  }
+  for (const a of all) { a.x = Math.min(W - 6, Math.max(6, a.x)); a.y = Math.min(W - 6, Math.max(6, a.y)); }
+
+  for (const v of events) if (!v.done) {
+    if (units.some(u => u.name === v.need && Math.hypot(u.x - v.x, u.y - v.y) < CONFIG.eventRadius)) triggerEvent(v);
+  }
+
+  for (const e of enemies) if (e.hp <= 0) {
+    kills++; earn(e.boss ? e.reward : e.reward * locMul(e), e.boss ? 'boss' : 'kill');
+    if (e.final) endGame(true);
+    else if (e.boss) pendingPicks++;
+  }
+  enemies = enemies.filter(e => e.hp > 0);
+  if (active && active.hp <= 0) {     // 건물 파괴 → 다음 지점 (마지막이면 최종 보스 등장)
+    stage++; spawnTimer = CONFIG.enemy.spawnEvery;
+    if (!(stage === FINAL && CONFIG.finalKeepsGrowth)) stageTime = 0;
+    spawnBoss(stage);
+    renderRun();
+  }
+  if (units.some(u => u.hp <= 0)) {
+    units = units.filter(u => u.hp > 0);
+    selected = selected.filter(id => units.some(u => u.id === id));
+    renderList();
+  }
+  if (state === 'play' && base.hp <= 0) endGame(false);   // 기지가 부서지면 게임오버 (CLAUDE.md)
+  if (state === 'play' && pendingPicks > 0) showPick();
+  flashes = flashes.filter(f => (f.t -= dt) > 0);
+}
+
+const ctx = $('field').getContext('2d');
+$('field').width = $('field').height = V;
+function hpBar(a, color, w = 22, dy = 16) {
+  ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, 4);
+  ctx.fillStyle = color;   ctx.fillRect(a.x - w / 2, a.y - dy, w * Math.max(0, a.hp / a.maxHp), 4);
+}
+function draw() {
+  ctx.clearRect(0, 0, V, V);
+  ctx.save(); ctx.translate(-cam.x, -cam.y);   // 여기부터 월드 좌표
+  // 진행 경로
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = '#ffffff26'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(BX, BY);
+  for (const b of buildings) ctx.lineTo(b.x, b.y);
+  ctx.lineTo(...CONFIG.finalBoss.pos); ctx.stroke(); ctx.setLineDash([]);
+  // 기지
+  ctx.fillStyle = zoneLosing ? '#ff4f4f44' : '#4f8cff22'; ctx.beginPath(); ctx.arc(BX, BY, B.regen.radius, 0, 7); ctx.fill();   // 회복 구역 (열세면 빨강)
+  ctx.strokeStyle = '#4f8cff66'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(BX, BY, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);   // 대기 중 방어 범위
+  ctx.fillStyle = base.hp > 0 ? '#4f8cff' : '#33415c'; ctx.fillRect(BX - 14, BY - 14, 28, 28);
+  hpBar(base, '#4f8cff', 36, 24);
+  // 스폰 건물
+  ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
+  buildings.forEach((b, i) => {
+    if (b.hp <= 0) { ctx.strokeStyle = '#555'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x - 10, b.y - 10); ctx.lineTo(b.x + 10, b.y + 10); ctx.moveTo(b.x + 10, b.y - 10); ctx.lineTo(b.x - 10, b.y + 10); ctx.stroke(); return; }
+    ctx.fillStyle = i === stage ? '#e5484d' : '#5a5f6b'; ctx.fillRect(b.x - 13, b.y - 13, 26, 26);
+    ctx.fillStyle = '#fff'; ctx.fillText(i + 1, b.x, b.y + 4);
+    if (i === stage) hpBar(b, '#e5484d', 36, 22);
+  });
+  ctx.font = 'bold 11px system-ui';
+  // 전설 상점: 주황 집 모양
+  ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(shop.x, shop.y - 16); ctx.lineTo(shop.x + 14, shop.y - 4); ctx.lineTo(shop.x + 14, shop.y + 12);
+  ctx.lineTo(shop.x - 14, shop.y + 12); ctx.lineTo(shop.x - 14, shop.y - 4); ctx.fill();
+  ctx.fillStyle = '#ffcc80'; ctx.fillText('전설 상점', shop.x, shop.y + 28);
+  for (const v of events) {   // 이벤트 오브젝트: 노란 마름모 (발동 후 회색)
+    ctx.fillStyle = v.done ? '#3a3f4b' : '#ffd54f';
+    ctx.beginPath(); ctx.moveTo(v.x, v.y - 12); ctx.lineTo(v.x + 12, v.y); ctx.lineTo(v.x, v.y + 12); ctx.lineTo(v.x - 12, v.y); ctx.fill();
+    ctx.fillStyle = v.done ? '#666' : '#ffd54f'; ctx.fillText(v.name, v.x, v.y > W - 40 ? v.y - 18 : v.y + 26);
+  }
+  if (stage < FINAL) { ctx.strokeStyle = '#7a4a9a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...CONFIG.finalBoss.pos, 18, 0, 7); ctx.stroke(); }
+  for (const f of flashes) {
+    ctx.strokeStyle = f.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+  }
+  for (const e of enemies) {
+    const r = e.final ? 20 : e.boss ? 14 : 7;
+    ctx.fillStyle = e.final ? '#4a0072' : e.boss ? '#8e24aa' : '#c62828';
+    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
+    if (e.boss) { ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2; ctx.stroke(); }
+    hpBar(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 40 : 22, r + 8);
+    if (e.regen) { ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 20 + 40 * k, e.y - r - 8, 1, 4); }   // 재생 눈금
+    if (e.boss) { ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`[${e.trait.name}]`, e.x, e.y - r - 14); }
+  }
+  ctx.font = 'bold 10px system-ui';
+  for (const u of units) {
+    const c = CONFIG.grades[u.grade - 1].color, r = 6 + u.grade * 0.5;
+    ctx.fillStyle = c; ctx.strokeStyle = CONFIG.groups[u.group].color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (u.role === 'melee') ctx.arc(u.x, u.y, r, 0, 7); else ctx.rect(u.x - r, u.y - r, r * 2, r * 2);   // 원거리는 네모
+    ctx.fill(); ctx.stroke();   // 테두리 색 = 업그레이드 그룹
+    if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (u.healing) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, r + 3, 0, 7); ctx.stroke(); }
+    if (u.order) { ctx.strokeStyle = '#ffeb3b66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.order.x, u.order.y); ctx.stroke(); }
+    hpBar(u, c);
+    ctx.fillStyle = '#000'; ctx.fillText(CONFIG.grades[u.grade - 1].mark, u.x, u.y + 3.5);
+  }
+  if (drag && drag.moved && drag.box) {
+    ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    ctx.strokeRect(drag.x, drag.y, drag.x2 - drag.x, drag.y2 - drag.y); ctx.setLineDash([]);
+  }
+  ctx.restore();
+  if (V < W) drawMinimap();
+}
+
+function drawMinimap() {   // 화면 좌표
+  const s = MM.size / W, dot = (o, c, r) => { ctx.fillStyle = c; ctx.fillRect(MM.x + o.x * s - r / 2, MM.y + o.y * s - r / 2, r, r); };
+  ctx.fillStyle = '#000c'; ctx.fillRect(MM.x, MM.y, MM.size, MM.size);
+  dot(base, '#4f8cff', 6);
+  buildings.forEach((b, i) => b.hp > 0 && dot(b, i === stage ? '#e5484d' : '#777', 5));
+  events.forEach(v => !v.done && dot(v, '#ffd54f', 4));
+  dot(shop, '#ff9800', 5);
+  enemies.forEach(e => dot(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 5 : 2));
+  units.forEach(u => dot(u, CONFIG.grades[u.grade - 1].color, 3));
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(MM.x + cam.x * s, MM.y + cam.y * s, V * s, V * s);
+  ctx.strokeStyle = '#ffffff55'; ctx.strokeRect(MM.x, MM.y, MM.size, MM.size);
+}
+
+function renderHud() {
+  const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
+  $('mineral').textContent = Math.floor(mineral);
+  $('buy').disabled = mineral < CONFIG.citizenCost || !canSpawn();
+  $('pop').textContent = `${units.length}/${popCap()}`;
+  const maxed = popCap() >= CONFIG.supply.max;
+  $('supply').textContent = maxed ? '인구 최대' : `인구 +${CONFIG.supply.step} (${supplyCost()})`;
+  $('supply').disabled = maxed || mineral < supplyCost() || state !== 'play';
+  $('merge').disabled = selected.length !== 2 || state !== 'play';
+  $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}` : '최종 보스';
+  $('bhp').textContent = active ? `${Math.ceil(active.hp)}/${active.maxHp}` : '-';
+  $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
+  $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
+  $('kills').textContent = kills;
+  $('power').textContent = enemyMul().toFixed(2);
+  if (!$('incomeStats').hidden) renderIncome();
+  const pc = potionCost();
+  $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
+  $('potion').disabled = potionCd > 0 || mineral < pc || state !== 'play';
+  $('premium').disabled = mineral < CONFIG.premium.cost || !canSpawn();
+  for (const b of $('ups').querySelectorAll('button')) {
+    const lv = levels[b.dataset.g][b.dataset.k], max = lv >= CONFIG.upgrades.maxLevel;
+    b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${upCost(lv)})`}`;
+    b.disabled = max || mineral < upCost(lv) || state !== 'play';
+  }
+}
+
+function renderList() {
+  $('cost').textContent = CONFIG.citizenCost;
+  $('pcost').textContent = CONFIG.premium.cost;
+  $('count').textContent = units.length;
+  $('selCount').textContent = selected.length;
+  renderMergePreview();
+  for (const b of document.querySelectorAll('[data-squad]')) {
+    const n = b.dataset.squad;
+    b.textContent = `${n} (${units.filter(u => squads[n].includes(u.id)).length})`;
+  }
+  const ul = $('units');
+  ul.innerHTML = '';
+  for (const u of [...units].sort((x, y) => y.grade - x.grade || x.id - y.id)) {
+    const li = document.createElement('li'), g = CONFIG.grades[u.grade - 1];
+    const grp = CONFIG.groups[u.group];
+    li.innerHTML = `${grp.icon} <b>${g.name}</b> · ${u.name} <small>${grp.label} · ${CONFIG.roles[u.role].label}</small>`;
+    li.style.color = g.color;
+    li.style.borderLeft = `4px solid ${grp.color}`;
+    if (selected.includes(u.id)) li.className = 'sel';
+    li.onclick = () => toggleSelect(u.id);
+    ul.appendChild(li);
+  }
+  renderHud();
+}
+
+$('buy').onclick = () => {
+  if (mineral < CONFIG.citizenCost || !canSpawn()) return;
+  mineral -= CONFIG.citizenCost;
+  units.push(makeUnit(1));
+  renderList();
+};
+
+$('merge').onclick = () => {
+  const [a, b] = selected.map(id => units.find(u => u.id === id));
+  if (a && b) doMerge(a, b, false);
+};
+
+function toggleSelect(id) {
+  selected = selected.includes(id) ? selected.filter(i => i !== id) : [...selected, id];
+  renderList();
+}
+function selectOnly(ids) { selected = ids; renderList(); }
+
+function followOrder(u, dt) {  // 직접 이동: 도착할 때까지는 싸우지 않고, 도착하면 명령을 풀고 자동 전투로 복귀
+  moveTo(u, u.order.x, u.order.y, dt);
+  if (Math.hypot(u.x - u.order.x, u.y - u.order.y) < 6) delete u.order;
+}
+
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
+}
+
+function triggerEvent(v) {
+  v.done = true;
+  const r = v.reward;
+  let msg;
+  if (r.mineral) { earn(r.mineral, 'event'); msg = `미네랄 +${r.mineral}`; }
+  else if (r.upgrade) {   // 요구 유닛의 그룹에 +1
+    const g = typeInfo(v.need).group, k = r.upgrade, L = levels[g];
+    L[k] = Math.min(CONFIG.upgrades.maxLevel, L[k] + 1);
+    msg = `${CONFIG.groups[g].label} ${k === 'atk' ? '공격' : '방어'} 업그레이드 +1`;
+  } else if (r.unit) {
+    const u = makeUnit(r.unit, v.x, v.y);
+    units.push(u); renderList();
+    msg = `${gradeName(r.unit)} ${u.name} 합류`;
+  }
+  toast(`✨ ${v.name} 이벤트 발생! ${msg}`);
+}
+
+$('premium').onclick = () => {
+  if (mineral < CONFIG.premium.cost || !canSpawn()) return;
+  mineral -= CONFIG.premium.cost;
+  units.push(makeUnit(pickTable(CONFIG.premium.odds, 'grade')));
+  renderList();
+};
+
+$('potion').onclick = () => {
+  const c = potionCost();
+  if (potionCd > 0 || mineral < c || state !== 'play') return;
+  mineral -= c; potionUses++; potionCd = CONFIG.potion.cooldown;
+  for (const u of units) u.hp = u.maxHp;
+  toast('🧪 모든 유닛 체력 회복');
+};
+
+for (const [g, info] of Object.entries(CONFIG.groups)) {
+  const row = document.createElement('div');
+  row.className = 'uprow';
+  row.innerHTML = `<span style="color:${info.color}">${info.icon} ${info.label}</span><button data-g="${g}" data-k="atk"></button><button data-g="${g}" data-k="def"></button>`;
+  $('ups').appendChild(row);
+}
+$('ups').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b || state !== 'play') return;
+  const L = levels[b.dataset.g], k = b.dataset.k, c = upCost(L[k]);
+  if (mineral < c || L[k] >= CONFIG.upgrades.maxLevel) return;
+  mineral -= c; L[k]++;
+};
+
+const clampF = v => Math.min(W - 6, Math.max(6, v));
+const MM = { size: 130, x: V - 138, y: V - 138 };   // 미니맵 (화면 오른쪽 아래)
+function clampCam() { cam.x = Math.min(W - V, Math.max(0, cam.x)); cam.y = Math.min(W - V, Math.max(0, cam.y)); }
+function toView(e) {   // 화면(캔버스) 좌표. 월드 좌표 = 화면 좌표 + 카메라
+  const r = $('field').getBoundingClientRect();
+  return { sx: (e.clientX - r.left) * V / r.width, sy: (e.clientY - r.top) * V / r.height };
+}
+const inMini = p => V < W && p.sx >= MM.x && p.sx <= MM.x + MM.size && p.sy >= MM.y && p.sy <= MM.y + MM.size;
+function miniJump(p) {
+  cam.x = (p.sx - MM.x) / MM.size * W - V / 2;
+  cam.y = (p.sy - MM.y) / MM.size * W - V / 2;
+  clampCam();
+}
+$('field').onpointerdown = e => {
+  const p = toView(e);
+  $('field').setPointerCapture(e.pointerId);
+  if (inMini(p)) { drag = { mini: true }; return miniJump(p); }
+  const x = clampF(p.sx + cam.x), y = clampF(p.sy + cam.y);
+  drag = { x, y, x2: x, y2: y, sx: p.sx, sy: p.sy, cx: cam.x, cy: cam.y, moved: false, box: dragMode === 'select' || e.shiftKey };
+};
+$('field').onpointermove = e => {
+  if (!drag) return;
+  const p = toView(e);
+  if (drag.mini) return miniJump(p);
+  if (Math.hypot(p.sx - drag.sx, p.sy - drag.sy) > 8) drag.moved = true;
+  if (!drag.moved) return;
+  if (drag.box) { drag.x2 = clampF(p.sx + cam.x); drag.y2 = clampF(p.sy + cam.y); }
+  else { cam.x = drag.cx - (p.sx - drag.sx); cam.y = drag.cy - (p.sy - drag.sy); clampCam(); }
+};
+function renderDragMode() { $('dragMode').textContent = dragMode === 'camera' ? '✋ 드래그: 화면 이동' : '⬚ 드래그: 박스 선택'; }
+$('dragMode').onclick = () => { dragMode = dragMode === 'camera' ? 'select' : 'camera'; renderDragMode(); };
+renderDragMode();
+$('field').onpointerup = () => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (d.mini || (d.moved && !d.box)) return;
+  if (!d.moved) return fieldTap(d.x, d.y);
+  const [x1, x2] = [d.x, d.x2].sort((a, b) => a - b), [y1, y2] = [d.y, d.y2].sort((a, b) => a - b);
+  selectOnly(units.filter(u => u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2).map(u => u.id));
+};
+$('field').onpointercancel = () => { drag = null; };
+
+function fieldTap(x, y) {
+  if (Math.hypot(shop.x - x, shop.y - y) < 22) return openShop();
+  const v = events.find(v => Math.hypot(v.x - x, v.y - y) < 18);
+  if (v) {
+    const t = typeInfo(v.need);
+    return toast(v.done ? `${v.name}: 이미 발동했어요` : `${v.name}: ${gradeName(t.grade)} ${CONFIG.groups[t.group].label} '${v.need}'을(를) 이곳에 보내세요`);
+  }
+  const u = nearest({ x, y }, units);
+  if (u && dist(u, { x, y }) < 14) return toggleSelect(u.id);
+  const sel = units.filter(u => selected.includes(u.id));
+  if (!sel.length) return toast('유닛을 먼저 선택한 뒤 전장을 클릭하세요');
+  sel.forEach((s, i) => {   // 여러 마리면 목표 주변에 둥글게 퍼져서 도착 (첫 마리는 정확히 그 지점)
+    const k = Math.ceil(i / 6), a = i * Math.PI / 3 + k;
+    s.order = { x: clampF(x + Math.cos(a) * 16 * k), y: clampF(y + Math.sin(a) * 16 * k) };
+  });
+}
+
+$('selAll').onclick = () => selectOnly(units.map(u => u.id));
+$('selNone').onclick = () => selectOnly([]);
+for (const b of document.querySelectorAll('[data-assign]')) b.onclick = () => {
+  if (!selected.length) return toast('부대로 지정할 유닛을 먼저 선택하세요');
+  squads[b.dataset.assign] = [...selected];
+  toast(`${b.dataset.assign}번 부대 지정: ${selected.length}마리`);
+  renderList();
+};
+for (const b of document.querySelectorAll('[data-squad]')) b.onclick = () => {
+  selectOnly(units.filter(u => squads[b.dataset.squad].includes(u.id)).map(u => u.id));
+};
+
+$('supply').onclick = () => {
+  const c = supplyCost();
+  if (popCap() >= CONFIG.supply.max || mineral < c || state !== 'play') return;
+  mineral -= c; supplyBuys++;
+  renderList();
+};
+
+function setMode(m) {
+  mode = m;
+  units.forEach(u => delete u.order);   // 공격/후퇴를 누르면 개별 이동 명령 해제
+  $('attack').classList.toggle('on', m === 'attack');
+  $('hold').classList.toggle('on', m === 'hold');
+}
+$('attack').onclick = () => setMode('attack');
+$('hold').onclick = () => setMode('hold');
+
+$('autoOn').checked = auto.on;
+// 자동 합성 기준: 9급 ~ 특급 (특급끼리는 전설이 됨)
+for (let g = 1; g < LEGEND; g++) $('autoUpTo').add(new Option(gradeName(g), g));
+$('autoUpTo').value = auto.upTo;
+$('autoOn').onchange = e => { auto.on = e.target.checked; };
+$('autoUpTo').onchange = e => { auto.upTo = +e.target.value; };
+$('restart').onclick = () => location.reload();
+$('shopClose').onclick = () => { $('shop').hidden = true; };
+
+let last = performance.now();
+function frame(now) {
+  step(Math.min(0.1, (now - last) / 1000)); // 탭이 멈췄다 돌아와도 한 번에 0.1초까지만 진행
+  last = now;
+  draw();
+  renderHud();
+  requestAnimationFrame(frame);
+}
+
+// 자체 점검: 합성 결과 범위, 등급/지점이 오를수록 강해지는지 (콘솔에 실패만 표시)
+// 원작 검증 사례 (CLAUDE.md): "N급 + M급 → K급"이 가능한 결과에 들어 있어야 함
+const rankOf = n => 10 - n;   // 9급=1 … 1급=9
+[[7,7,6],[8,8,6],[6,5,3],[8,6,5],[5,3,2],[5,2,1],[9,8,6],[6,7,4],[9,9,7],[8,9,6],[7,6,5],[5,7,5],[4,3,1]].forEach(([a, b, k]) =>
+  console.assert(mergeOutcomes(rankOf(a), rankOf(b)).some(o => o.g === rankOf(k)), `merge case ${a}급+${b}급→${k}급 impossible`));
+console.assert(mergeOutcomes(LEGEND, LEGEND).every(o => o.g === LEGEND), 'merge must cap at legend');
+console.assert(CONFIG.merge.plus2 >= 0 && CONFIG.merge.maxPlus2 <= 1, 'merge plus2 config');
+CONFIG.stats.forEach((s, i) => i && s.forEach((v, k) => console.assert(v > CONFIG.stats[i - 1][k], 'stat not increasing', i + 1, k)));
+console.assert(CONFIG.stats.length === CONFIG.maxGrade && CONFIG.grades.length === CONFIG.maxGrade, 'grade table size');
+STAGES.forEach((s, i) => i && console.assert(s.enemyMul > STAGES[i - 1].enemyMul && s.boss.hp > STAGES[i - 1].boss.hp, 'stage not harder', i + 1));
+
+for (const g of Object.keys(CONFIG.groups)) {
+  const gs = CONFIG.grades.flatMap((gr, i) => gr.units.filter(u => u.group === g).map(() => i + 1));
+  console.assert(Math.min(...gs) <= 3 && Math.max(...gs) >= 8, 'group not spread over grades', g);
+}
+CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u.group], 'unknown group', u.name)));
+console.assert(CONFIG.eventPool.names.length >= CONFIG.eventPool.count[1], 'eventPool: names fewer than max count');
+console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
+Object.keys(CONFIG.conditionTypes).forEach(t => console.assert(CONFIG.conditions.some(c => c.type === t), 'no start condition of type', t));
+console.assert(JSON.stringify(condOffer('TEST', 1).map(c => c.name)) === JSON.stringify(condOffer('TEST', 1).map(c => c.name)), 'condition offer not deterministic');
+const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
+console.assert(JSON.stringify(r1) === JSON.stringify(r2) && r1.events.length >= CONFIG.eventPool.count[0], 'seed not deterministic or events missing');
+console.assert(Math.abs(CONFIG.premium.odds.reduce((s, o) => s + o.p, 0) - 1) < 1e-9, 'premium odds must sum to 1');
+
+STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 1번 지점 보스 범위가 회복 구역과 겹치지 않음
+  const d = Math.hypot(s.pos[0] - BX, s.pos[1] - BY), prev = i ? Math.hypot(STAGES[i - 1].pos[0] - BX, STAGES[i - 1].pos[1] - BY) : 0;
+  console.assert(d > prev, 'stage not farther', i + 1);
+  if (!i) console.assert(d - 30 > B.regen.radius + CONFIG.boss.guardRadius, 'stage 1 overlaps regen zone');
+});
+console.assert(CONFIG.supply.base <= CONFIG.supply.max && CONFIG.supply.step > 0, 'supply config');
+// 시작 화면: 시드 → 시작 조건 카드 3장 중 1장 선택 (다시 뽑기 1회), 추가 제약은 원하는 만큼
+const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const pre = { seed: '', rerolls: 0, chosen: null };
+CONFIG.constraints.forEach((c, i) => {
+  const l = document.createElement('label');
+  l.innerHTML = `<input type="checkbox" id="con${i}" data-i="${i}"> <span><b>${c.name}</b> <small>${c.desc} · 배율 +${c.mult.toFixed(2)}</small></span>`;
+  $('constraints').appendChild(l);
+});
+const checkedConstraints = () => [...$('constraints').querySelectorAll('input:checked')].map(el => CONFIG.constraints[el.dataset.i]);
+function renderStart() {
+  pre.seed = cleanSeed($('seedIn').value) || '0';
+  const box = $('condCards');
+  box.innerHTML = '';
+  for (const c of condOffer(pre.seed, pre.rerolls)) {
+    const t = CONFIG.conditionTypes[c.type], b = document.createElement('button');
+    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`;
+    if (c === pre.chosen) b.className = 'on';
+    b.onclick = () => { pre.chosen = c; renderStart(); };
+    box.appendChild(b);
+  }
+  $('condReroll').disabled = pre.rerolls > 0;
+  $('go').disabled = !pre.chosen;
+  $('go').textContent = pre.chosen ? '시작' : '시작 조건을 고르세요';
+  $('multText').textContent = `점수 배율 ×${scoreMult(checkedConstraints()).toFixed(2)}`;
+}
+$('seedIn').value = newSeed();
+$('seedIn').oninput = () => { pre.rerolls = 0; pre.chosen = null; renderStart(); };   // 시드가 바뀌면 다시 뽑기도 초기화
+$('newSeed').onclick = () => { $('seedIn').value = newSeed(); $('seedIn').oninput(); };
+$('condReroll').onclick = () => { pre.rerolls = 1; pre.chosen = null; renderStart(); };
+$('constraints').onchange = renderStart;
+$('go').onclick = () => { if (pre.chosen) startRun(pre.seed, pre.chosen, checkedConstraints()); };
+const best = loadBest();
+$('bestText').textContent = best ? `최고 기록: ${bestScore(best)}점 · ${fmtTime(best.time)} · 시드 ${best.seed}${best.mult ? ` · 배율 ×${best.mult.toFixed(2)}` : ''}` : '';
+renderStart();
+state = 'ready';
+renderList();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
