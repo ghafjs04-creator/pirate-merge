@@ -30,7 +30,8 @@ const CONFIG = {
     plus2: 0.2,           // α = +2 확률 (나머지 80%는 +1). +1이 기본 템포, +2는 행운. 불운 보정 없음
     maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
   },
-  autoMerge: { on: false, upTo: 3 },  // 자동 합성 기본값: upTo = 이 순위 이하(3 = 7급 이하)끼리 자동 합성
+  autoMerge: { on: false, upTo: 3 },
+  refundRate: 0.5,       // 해고 환급: 시민 비용 × 2^(순위-1) × 이 비율 (그 등급을 같은 등급 합성으로 만드는 시민 값의 절반)  // 자동 합성 기본값: upTo = 이 순위 이하(3 = 7급 이하)끼리 자동 합성
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
     { name: '8급',  mark: '8',  color: '#8bc34a', units: [ { name: '창병', role: 'melee', group: 'infantry' }, { name: '석궁병', role: 'ranged', group: 'mech' }, { name: '견습술사', role: 'ranged', group: 'psionic' } ] },
@@ -294,6 +295,7 @@ const CONFIG = {
     <button id="buy">시민 뽑기 (<span id="cost"></span>)</button>
     <button id="premium">고급 시민 (<span id="pcost"></span>)</button>
     <button id="merge" disabled>선택한 2마리 합성</button>
+    <button id="fire" disabled>선택 해고</button>
     <span id="mergePreview" class="preview"></span>
     <button id="potion">회복 포션</button>
     <button id="attack" class="mode">공격</button>
@@ -505,7 +507,9 @@ function fight(a, t, dt, color) {
   flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: 0.12, color });
 }
 
+const canMerge = (a, b) => a.grade === b.grade;   // 같은 등급끼리만 (계단 합성 이득을 없앰, CLAUDE.md)
 function doMerge(a, b, isAuto) {
+  if (!canMerge(a, b)) return toast('같은 등급끼리만 합성할 수 있어요');
   let g = mergeResult(a.grade, b.grade);
   units = units.filter(u => u !== a && u !== b);
   const capped = g === LEGEND && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit;
@@ -521,19 +525,34 @@ function doMerge(a, b, isAuto) {
   renderList();
 }
 
-// 합성 미리보기: 2마리 선택 시 가능한 결과와 확률. 높은 쪽 유닛보다 낮아지는 결과는 빨간 경고
+// 합성 미리보기: 2마리 선택 시 가능한 결과와 확률
 function renderMergePreview() {
   const el = $('mergePreview'), pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
   if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%`; return; }
-  const [a, b] = pair, H = Math.max(a.grade, b.grade);
+  const [a, b] = pair;
+  if (!canMerge(a, b)) { el.innerHTML = '<span class="low">같은 등급끼리만 합성할 수 있어요</span>'; return; }
   const otherLegend = units.some(u => u.grade === LEGEND && u !== a && u !== b);
   const parts = mergeOutcomes(a.grade, b.grade).map(o => {
     const g = o.g === LEGEND && otherLegend ? LEGEND - 1 : o.g;   // 전설 보유 중이면 특급
-    const txt = `${gradeName(g)}${g !== o.g ? '(전설 보유)' : ''} ${Math.round(o.p * 100)}%`;
-    return g < H ? `<span class="low">${txt}</span>` : txt;
+    return `${gradeName(g)}${g !== o.g ? '(전설 보유)' : ''} ${Math.round(o.p * 100)}%`;
   });
-  const warn = mergeOutcomes(a.grade, b.grade).some(o => o.g < H) ? ` <span class="low">⚠ ${gradeName(H)}보다 낮아질 수 있어요</span>` : '';
-  el.innerHTML = `→ ${parts.join(' / ')}${warn}`;
+  el.textContent = `→ ${parts.join(' / ')}`;
+}
+
+// 해고: 선택한 유닛을 내보내고 미네랄 일부 환급 (짝 없는 유닛이 인구를 막지 않게). 고등급이 섞이면 한 번 더 눌러야 실행
+const refundOf = u => CONFIG.citizenCost * 2 ** (u.grade - 1) * CONFIG.refundRate;
+let fireArmedAt = -Infinity;
+function fireSelected() {
+  const picked = units.filter(u => selected.includes(u.id));
+  if (!picked.length || state !== 'play') return;
+  const total = picked.reduce((s, u) => s + refundOf(u), 0), risky = picked.some(u => u.grade >= 9);   // 1급 이상
+  if (risky && performance.now() - fireArmedAt > 3000) { fireArmedAt = performance.now(); $('fire').textContent = `정말 해고? (+${Math.floor(total)})`; return; }
+  fireArmedAt = -Infinity;
+  units = units.filter(u => !selected.includes(u.id));
+  selected = [];
+  earn(total, 'refund');
+  toast(`해고 ${picked.length}마리 · 미네랄 +${Math.floor(total)}`);
+  renderList();
 }
 
 function autoMerge() {
@@ -545,7 +564,7 @@ function autoMerge() {
 }
 
 // ===== 수입 통계 (개발용) =====
-const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', event: '이벤트', other: '카드/조건' };
+const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', event: '이벤트', refund: '해고', other: '카드/조건' };
 const income = new Map();   // 게임 시간(초, 정수) → 출처별 수입
 function earn(n, src) {
   mineral += n;
@@ -866,7 +885,10 @@ function renderHud() {
   const maxed = popCap() >= CONFIG.supply.max;
   $('supply').textContent = maxed ? '인구 최대' : `인구 +${CONFIG.supply.step} (${supplyCost()})`;
   $('supply').disabled = maxed || mineral < supplyCost() || state !== 'play';
-  $('merge').disabled = selected.length !== 2 || state !== 'play';
+  const pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
+  $('merge').disabled = pair.length !== 2 || !canMerge(...pair) || state !== 'play';
+  $('fire').disabled = !pair.length || state !== 'play';
+  if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
   $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}` : '최종 보스';
   $('bhp').textContent = active ? `${Math.ceil(active.hp)}/${active.maxHp}` : '-';
   $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
@@ -917,6 +939,7 @@ $('buy').onclick = () => {
   renderList();
 };
 
+$('fire').onclick = fireSelected;
 $('merge').onclick = () => {
   const [a, b] = selected.map(id => units.find(u => u.id === id));
   if (a && b) doMerge(a, b, false);
@@ -1092,9 +1115,9 @@ function frame(now) {
 }
 
 // 자체 점검: 합성 결과 범위, 등급/지점이 오를수록 강해지는지 (콘솔에 실패만 표시)
-// 원작 검증 사례 (CLAUDE.md): "N급 + M급 → K급"이 가능한 결과에 들어 있어야 함
+// 원작 검증 사례 중 같은 등급 합성 (CLAUDE.md): "N급 + N급 → K급"이 가능한 결과에 들어 있어야 함
 const rankOf = n => 10 - n;   // 9급=1 … 1급=9
-[[7,7,6],[8,8,6],[6,5,3],[8,6,5],[5,3,2],[5,2,1],[9,8,6],[6,7,4],[9,9,7],[8,9,6],[7,6,5],[5,7,5],[4,3,1]].forEach(([a, b, k]) =>
+[[7,7,6],[8,8,6],[9,9,7]].forEach(([a, b, k]) =>
   console.assert(mergeOutcomes(rankOf(a), rankOf(b)).some(o => o.g === rankOf(k)), `merge case ${a}급+${b}급→${k}급 impossible`));
 console.assert(mergeOutcomes(LEGEND, LEGEND).every(o => o.g === LEGEND), 'merge must cap at legend');
 console.assert(CONFIG.merge.plus2 >= 0 && CONFIG.merge.maxPlus2 <= 1, 'merge plus2 config');
