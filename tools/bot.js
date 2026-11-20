@@ -1,0 +1,85 @@
+// 밸런스 측정용 봇. 게임 파일은 건드리지 않는다.
+//
+// 사용법: 브라우저에서 index.html을 연 탭의 콘솔(또는 Claude 브라우저 패널의 javascript 실행)에
+// 이 파일 내용을 붙여 넣고 실행한 뒤:
+//   await measure(20, false)                      // 노제약 20판 (시드 S0~S19)
+//   await measure(20, true)                       // 풀제약 20판
+//   await measure(20, true, 'CONFIG.enemy.fieldCap = 45;')   // 후보 수치를 시뮬레이션 안에서만 적용
+// 각 판은 숨긴 iframe에서 새 게임으로 돌린다. 페이지 HTML은 data: URL이면 주소에서, 아니면 fetch로 가져온다.
+//
+// 봇의 판단 (docs/balance-log.md "측정 방법"과 같음):
+// - 안정형 시작 조건, 자동 합성(같은 등급, 1급 이하), 미네랄 생기면 즉시 시민 뽑기, 인구 차면 확장, 싼 업그레이드 구매
+// - 예상 전투력(공격 합 × 체력 합)이 목표의 K배면 전군 공격, 체력 35% 미만이면 후퇴, 공격 중 55% 미만이면 포션
+// - 5번 건물은 최종 보스를 이길 힘이 될 때 부숨
+// - 안 하는 것: 계단 합성, 이벤트, 부대 분할, 전진 사냥, 고급 뽑기, 전설 상점, 보스 특성 대비(가시·저격·신속은 계산에 없음)
+
+window.BOT = `
+renderList = () => {}; renderRun = () => {}; toast = () => {};
+var CARD_PRI = ['행운의 합성', '광산 확장', '현상금', '전군 정비', '군자금', '보병 훈련', '사이오닉 각성', '비행 편대', '징병 할인', '보스 사냥꾼'];
+var eff = u => ({ d: u.atk * u.aps * upMul(u, 'atk') * (u.grade === LEGEND ? 1 + legendVal('atk') : 1), h: u.hp * upMul(u, 'def'), hm: u.maxHp * upMul(u, 'def') });
+var power = useMax => { let d = 0, h = 0; for (const u of units) { const e = eff(u); d += e.d; h += useMax ? e.hm : e.h; } return d * h; };
+var K = 2.5;
+var bossTerm = e => e ? (e.hp / (1 - e.armor) + e.maxHp * e.regen * 60) * e.atk * e.aps : 0;
+var finalTerm = () => { const t = run.traits[FINAL], f = CONFIG.finalBoss, c = CONFIG.boss;
+  return (f.hp * (t.hp || 1) / (1 - (t.armor || 0)) + f.hp * (t.hp || 1) * (t.regen || 0) * 60) * f.atk * (t.atk || 1) * c.aps * (t.aps || 1); };
+function target() {
+  const boss = enemies.find(e => e.boss && e.stage === Math.min(stage, FINAL)), b = buildings[stage];
+  const stream = CONFIG.enemy.atk * enemyMul() * CONFIG.enemy.aps * 4;
+  let t = bossTerm(boss) + (b ? b.hp * stream : 0);
+  if (stage === FINAL - 1) t = Math.max(t, finalTerm());
+  return K * t;
+}
+var FT = null;
+function botStart(seed, consAll) {
+  $('seedIn').value = seed; $('seedIn').oninput();
+  [...$('condCards').children].find(b => b.innerText.startsWith('안정형')).click();
+  [...$('constraints').querySelectorAll('input')].forEach(i => { i.checked = !!consAll; });
+  $('go').click(); auto.on = true; auto.upTo = 9;
+}
+function botRun(maxSecs) {
+  const dt = 0.1; let acc = 0;
+  for (let s = 0; s < maxSecs; s += dt) {
+    if (state === 'pick') { const btns = [...$('cards').children]; (btns.find(b => CARD_PRI.some(n => b.innerText.startsWith(n))) || btns[0]).click(); }
+    if (state !== 'play') break;
+    if (stage === FINAL && FT === null) FT = playTime;
+    step(dt); acc += dt;
+    if (acc < 0.5) continue; acc = 0;
+    const maxP = power(true), curP = power(false), tgt = target();
+    const hpFrac = units.length ? units.reduce((a, u) => a + u.hp, 0) / units.reduce((a, u) => a + u.maxHp, 0) : 1;
+    if (mode === 'attack') {
+      if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
+      else if (hpFrac < 0.35 || curP < 0.3 * tgt) setMode('hold');
+    } else if (maxP >= tgt && hpFrac > 0.85) setMode('attack');
+    while (mineral >= CONFIG.citizenCost && canSpawn()) { mineral -= CONFIG.citizenCost; units.push(makeUnit(1)); }
+    if (!canSpawn() && popCap() < CONFIG.supply.max && mineral >= supplyCost()) { mineral -= supplyCost(); supplyBuys++; }
+    const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
+    const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
+    let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k]; if (lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) < best.c)) best = { g, k, c: upCost(lv) }; }
+    if (best && mineral >= best.c && best.c <= 0.08 * value) { mineral -= best.c; levels[best.g][best.k]++; }
+  }
+  return { t: +(playTime / 60).toFixed(1), state, stage, finalMin: FT === null ? null : +((playTime - FT) / 60).toFixed(1), trait: run.traits[FINAL].name };
+}`;
+
+async function pageHtml() {
+  if (window.HTML) return window.HTML;
+  const h = location.href;
+  window.HTML = h.startsWith('data:') ? decodeURIComponent(h.slice(h.indexOf(',') + 1)) : await (await fetch(h)).text();
+  return window.HTML;
+}
+
+// 한 판: 최대 120분(게임 시간). post = 시작 직후 iframe 안에서 실행할 코드 (후보 수치 적용용)
+window.game = async (seed, cons, post = '') => {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:400px;height:400px;left:-9999px'; f.srcdoc = await pageHtml();
+  const loaded = new Promise(r => f.onload = r); document.body.appendChild(f); await loaded;
+  const w = f.contentWindow; w.eval(BOT); w.eval(`botStart(${JSON.stringify(seed)}, ${cons}); ${post}`);
+  let r; for (let i = 0; i < 12; i++) { r = w.eval('botRun(600)'); if (r.state !== 'play') break; }
+  f.remove(); return r;
+};
+
+// n판 돌리고 요약: 클리어 수, 클리어 시간 중앙값(분), 패배 위치(시간초과 = 120분 동안 승부 안 남)
+window.measure = async (n, cons, post = '') => {
+  const rows = []; for (let i = 0; i < n; i++) rows.push(await game('S' + i, cons, post));
+  const c = rows.filter(r => r.state === 'clear').map(r => r.t).sort((a, b) => a - b);
+  const loss = {}; rows.filter(r => r.state !== 'clear').forEach(r => { const k = r.state === 'play' ? '시간초과' : (r.stage === 5 ? '최종' : (r.stage + 1) + '번'); loss[k] = (loss[k] || 0) + 1; });
+  return { 클리어: `${c.length}/${n}`, 시간중앙값: c.length ? c[Math.floor(c.length / 2)] : '-', 패배: loss, rows };
+};
