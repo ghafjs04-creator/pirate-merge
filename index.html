@@ -411,10 +411,13 @@ let potionUses = 0, potionCd = 0, supplyBuys = 0, drag = null;
 const squads = { 1: [], 2: [], 3: [] };   // 부대별 유닛 id
 
 const $ = id => document.getElementById(id);
-const rand = n => Math.random() * n;
+// 판 안의 모든 운은 시드에서 나옴. 용도별로 따로 굴려서, 예를 들어 적이 몇 마리 나왔는지가 합성 운을 바꾸지 않게 한다
+let rngs = null;   // startRun에서 설정. 판 시작 전에는 Math.random
+const rnd = tag => rngs ? rngs[tag]() : Math.random();
+const rand = (n, tag = 'pos') => rnd(tag) * n;
 
 function pickTable(table, key = 'add') {
-  let r = Math.random();
+  let r = rnd('gacha');
   for (const o of table) { if ((r -= o.p) < 0) return o[key]; }
   return table[table.length - 1][key]; // 확률 합이 1 미만일 때 대비
 }
@@ -442,12 +445,12 @@ function mergeOutcomes(a, b) {   // 가능한 결과와 확률 (미리보기와 
   return out[0].g === out[1].g ? [ { g: out[0].g, p: 1 } ] : out.filter(o => o.p > 0);
 }
 function mergeResult(a, b) {   // ceil(평균) + (+1 또는 +2), 최대 순위로 제한
-  const two = Math.random() < plus2Chance();
+  const two = rnd('merge') < plus2Chance();
   return Math.min(CONFIG.maxGrade, Math.ceil((a + b) / 2) + (two ? 2 : 1));
 }
 
 function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
-  const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length))];
+  const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length, 'unit'))];
   const [hp, atk, aps, range, speed] = CONFIG.stats[grade - 1], r = CONFIG.roles[t.role];
   return { id: nextId++, grade, name: t.name, role: t.role, group: t.group, maxHp: hp * r.hp, hp: hp * r.hp,
            atk: atk * r.atk, aps, range: range * r.range, speed, x, y, cd: 0 };
@@ -645,7 +648,7 @@ function condOffer(seed, rerolls) {
   return offer;
 }
 
-function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (시작 조건 카드는 condOffer, 보상 카드는 cardRng)
+function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (시작 조건 카드는 condOffer, 보상 카드는 cardRng, 판 안의 운은 rngs)
   const rt = rngFor(seed, 'trait'), re = rngFor(seed, 'event'), P = CONFIG.eventPool;
   const traits = Array.from({ length: FINAL + 1 }, () => CONFIG.bossTraits[Math.floor(rt() * CONFIG.bossTraits.length)]);
   const count = P.count[0] + Math.floor(re() * (P.count[1] - P.count[0] + 1));
@@ -669,6 +672,7 @@ function startRun(seed, cond, cons) {
   run = { seed, conditions: [cond], constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
   events = r.events;
   cardRng = rngFor(seed, 'cards');
+  rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
   for (const c of [cond, ...cons]) c.apply(G);
   buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 조건·제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);
