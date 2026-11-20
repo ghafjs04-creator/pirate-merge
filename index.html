@@ -769,7 +769,7 @@ function step(dt) {
     selected = selected.filter(id => units.some(u => u.id === id));
     renderList();
   }
-  if (state === 'play' && base.hp <= 0) endGame(false);   // 기지가 부서지면 게임오버
+  if (state === 'play' && base.hp <= 0) endGame(false);   // 기지가 부서지면 게임오버 (CLAUDE.md)
   if (state === 'play' && pendingPicks > 0) showPick();
   flashes = flashes.filter(f => (f.t -= dt) > 0);
 }
