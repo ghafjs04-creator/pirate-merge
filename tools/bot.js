@@ -5,7 +5,8 @@
 //   await measure(20, false)                      // 노제약 20판 (시드 S0~S19)
 //   await measure(20, true)                       // 풀제약 20판
 //   await measure(20, true, 'CONFIG.enemy.fieldCap = 45;')   // 후보 수치를 시뮬레이션 안에서만 적용
-//   await measure(20, true, "HOLD = () => setMode('front', 2); HOLD();")   // 공격하지 않을 때 기지 대신 전선(3단계)
+//   await measure(20, true, "HOLD = () => setMode('front', 2); HOLD();")   // 공격하지 않을 때 늘 전선(3단계)
+//   await measure(20, false, 'IDLE = SMART;')   // 전선 봇: 여유 있을 때만 전선, 다치면 기지 (농성 봇과 비교)
 // 각 판은 숨긴 iframe에서 새 게임으로 돌린다. 페이지 HTML은 data: URL이면 주소에서, 아니면 fetch로 가져온다.
 //
 // 봇의 판단 (docs/balance-log.md "측정 방법"과 같음):
@@ -32,6 +33,9 @@ function target() {
 }
 var FT = null;
 var HOLD = () => setMode('hold');   // 공격하지 않을 때의 모드. 전선 비교: post에 "HOLD = () => setMode('front', 2); HOLD();"
+var IDLE = () => {};   // 공격하지 않는 동안 0.5초마다 호출. SMART 참고
+// 전선 봇: 여유 있으면(목표 전투력의 80% 이상, 체력 90% 이상) 전선 3단계, 체력 70% 미만이면 기지로 (덜 조심하면 농성보다 자주 짐)
+var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if (mode !== 'front' || frontLv !== 2) setMode('front', 2); } else if (hpFrac < 0.7 && mode !== 'hold') setMode('hold'); };
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   [...$('condCards').children].find(b => b.innerText.startsWith('안정형')).click();
@@ -52,6 +56,7 @@ function botRun(maxSecs) {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
     } else if (maxP >= tgt && hpFrac > 0.85) setMode('attack');
+    else IDLE(maxP, tgt, hpFrac);
     while (buyCitizen()) {}
     if (!canSpawn() && popCap() < CONFIG.supply.max && mineral >= supplyCost()) { mineral -= supplyCost(); supplyBuys++; }
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
