@@ -211,7 +211,8 @@ const CONFIG = {
     base: [80, 1120],     // 아군 기지 (왼쪽 아래)
     baseHp: 2000,         // 기지 체력
     guardRadius: 160,     // 대기 중일 때 기지에서 이 거리 안의 적만 공격
-    regen: { radius: 160, perSec: 0.05 },  // 본진 회복: 반경(px) 안에서 싸우는 중에도 초당 최대체력의 5%. 적 성장이 회복을 넘어설 때만 유닛이 죽음
+    regen: { radius: 160, perSec: 0.05 },
+    fieldRegen: [ { below: 1.15, rate: 0.03 }, { below: 1.45, rate: 0.02 }, { below: 1.75, rate: 0.01 } ],   // 본진 구역 밖 회복: 그 자리의 처치 보상 배율(locMul)이 below 미만이면 초당 최대체력의 rate. 멀리 갈수록 보상은 오르고 회복은 줄어듦  // 본진 회복: 반경(px) 안에서 싸우는 중에도 초당 최대체력의 5%. 적 성장이 회복을 넘어설 때만 유닛이 죽음
     zoneWarn: { threshold: 0, smooth: 2, cooldown: 15 },
     vital: { minGrade: 9, topFrom: 3, below: 0.35, reset: 0.6 },   // 주요 유닛 = 순위 minGrade(1급) 이상 + 지금 가진 최고 등급(그 등급이 topFrom=7급 이상일 때): 체력바 크게·맨 위에 그림, below 아래로 떨어지면 빨간 테두리 + 알림 (reset 위로 회복하면 다시 알림 가능)  // 본진 열세 경고: 구역 안 유닛이 받는 피해가 회복 능력보다 크면 (smooth초 평균, 최대체력 합 대비), 경고는 cooldown초마다 최대 1번
   },
@@ -479,6 +480,11 @@ function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5
                  reward: e.reward * (1 + e.bounty) * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
 }
 const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
+function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 본진 구역이면 regen.perSec, 밖이면 보상 배율에 따른 계단
+  if (Math.hypot(p.x - BX, p.y - BY) < B.regen.radius) return B.regen.perSec;
+  const m = locMul(p), t = B.fieldRegen.find(t => m < t.below);
+  return t ? t.rate : 0;
+}
 function frontPoint(lv) {   // 기지→활성 지점 선 위에서 처치 보상 배율이 levels[lv]인 곳 (보스 영역 밖까지만)
   const L = CONFIG.enemy.locReward, F = CONFIG.front, [sx, sy] = curStage().pos, D = Math.hypot(sx - BX, sy - BY);
   const fMax = Math.max(0, (D - CONFIG.boss.guardRadius - F.bossMargin) / D);
@@ -767,9 +773,9 @@ function step(dt) {
   const R = B.regen;   // 본진 회복 (기지가 살아 있을 때, 싸우는 중에도)
   let dmgSum = 0, healCap = 0, hpSum = 0;
   for (const u of units) {
-    const inZone = Math.hypot(u.x - BX, u.y - BY) < R.radius;
-    u.healing = R.perSec > 0 && base.hp > 0 && u.hp < u.maxHp && inZone;
-    if (u.healing) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * R.perSec * dt);
+    const inZone = Math.hypot(u.x - BX, u.y - BY) < R.radius, rate = regenAt(u);
+    u.healing = rate > 0 && base.hp > 0 && u.hp < u.maxHp;
+    if (u.healing) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * dt);
     if (u.grade === LEGEND && u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * legendVal('regen') * dt);   // 전설 상점: 지속 회복
     if (inZone) { dmgSum += u.dmgIn || 0; healCap += base.hp > 0 ? u.maxHp * R.perSec * dt : 0; hpSum += u.maxHp; }
     u.dmgIn = 0;
@@ -839,6 +845,16 @@ function draw() {
     const fp = frontPoint(frontLv);
     ctx.strokeStyle = '#ff9800aa'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(fp.x, fp.y, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = '#ff9800'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`전선 ×${fp.mul.toFixed(1)}`, fp.x, fp.y - B.guardRadius - 6);
+  }
+  {   // 전선 회복 띠: 보상 배율 경계마다 원 (기지 중심, 활성 지점까지 거리 비례)
+    const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos, D = Math.hypot(sx - BX, sy - BY);
+    ctx.lineWidth = 1; ctx.font = '11px system-ui'; ctx.textAlign = 'left';
+    for (const t of B.fieldRegen) {
+      const r = (t.below - L.near) / (L.far - L.near) * D;
+      if (r <= B.regen.radius) continue;
+      ctx.strokeStyle = '#66bb6a33'; ctx.beginPath(); ctx.arc(BX, BY, r, -Math.PI / 2, 0); ctx.stroke();
+      ctx.fillStyle = '#66bb6a88'; ctx.fillText(`회복 ${Math.round(t.rate * 100)}%`, BX + 4, BY - r + 13);   // 원 안쪽 띠의 회복량
+    }
   }
   ctx.fillStyle = zoneLosing ? '#ff4f4f44' : '#4f8cff22'; ctx.beginPath(); ctx.arc(BX, BY, B.regen.radius, 0, 7); ctx.fill();   // 회복 구역 (열세면 빨강)
   ctx.strokeStyle = '#4f8cff66'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(BX, BY, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);   // 대기 중 방어 범위
@@ -932,7 +948,7 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
 }
 function renderHud() {
   renderListHp();
-  document.querySelectorAll('button.front').forEach(b => { b.textContent = `전선 ×${frontPoint(+b.dataset.lv).mul.toFixed(1)}`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
+  document.querySelectorAll('button.front').forEach(b => { const p = frontPoint(+b.dataset.lv); b.textContent = `전선 ×${p.mul.toFixed(1)} · 회복 ${Math.round(regenAt(p) * 100)}%`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
   $('mineral').textContent = Math.floor(mineral);
   $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
