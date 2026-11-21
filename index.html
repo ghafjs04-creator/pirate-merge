@@ -97,7 +97,8 @@ const CONFIG = {
   ],
   finalBoss: { pos: [1040, 50], hp: 200000, atk: 2500, reward: 0 },
   finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
-  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25 },  // regenStep: 재생 보스는 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
+  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, nullify: [] },  // nullify: 무효가 된 보스 특성 이름 (대비형 시작 조건이 채움)
+  // regenStep: 재생 보스는 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
   groups: {
     infantry: { label: '보병',     icon: '🗡️', color: '#f5f5f5' },
@@ -129,6 +130,7 @@ const CONFIG = {
     safe:     { label: '안정형', color: '#81c784' },   // 작은 장점
     balanced: { label: '균형형', color: '#64b5f6' },   // 장점 + 단점
     gamble:   { label: '도박형', color: '#ff8a65' },   // 큰 단점 + 큰 장점
+    counter:  { label: '대비형', color: '#ce93d8' },   // 보스 특성 2개를 모든 보스에서 무효. 시작 화면에 이번 판 특성이 먼저 보여서, 판에 따라 가치가 달라짐
   },
   conditions: [
     { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
@@ -152,6 +154,11 @@ const CONFIG = {
     { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
     { type: 'balanced', name: '사나운 땅',   desc: '적 이동속도 ×1.3, 보스 처치 보상 ×1.5', apply: g => {
         g.cfg.enemy.speed *= 1.3; g.cfg.stages.forEach(s => { s.boss.reward = Math.round(s.boss.reward * 1.5); }); } },
+    // 대비형: 특성 2개씩 짝지어 8개 특성을 모두 덮음. 한 특성이 보스 6마리 중 하나라도 나올 확률 약 55%, 짝 둘 중 하나는 약 82%
+    { type: 'counter', name: '공성 병기', nullify: ['강철', '거대'], desc: '모든 보스의 [강철]·[거대] 특성 무효', apply: g => g.cfg.boss.nullify.push('강철', '거대') },
+    { type: 'counter', name: '정화 의식', nullify: ['재생', '가시'], desc: '모든 보스의 [재생]·[가시] 특성 무효', apply: g => g.cfg.boss.nullify.push('재생', '가시') },
+    { type: 'counter', name: '방패벽',   nullify: ['광폭', '신속'], desc: '모든 보스의 [광폭]·[신속] 특성 무효', apply: g => g.cfg.boss.nullify.push('광폭', '신속') },
+    { type: 'counter', name: '정찰대',   nullify: ['저격', '소환사'], desc: '모든 보스의 [저격]·[소환사] 특성 무효', apply: g => g.cfg.boss.nullify.push('저격', '소환사') },
   ],
   // 추가 제약 (시작 화면에서 원하는 만큼 켬). mult = 켤 때 점수 배율에 더해지는 값
   // 점수 = scoreBase ÷ 클리어 시간(초) × (1 + 켠 제약 mult 합)
@@ -265,6 +272,9 @@ const CONFIG = {
   .cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   .cards button { width: min(220px, 100%); background: var(--panel); border: 1px solid #ffd54f; text-align: left; display: grid; gap: 4px; padding: 12px; }
   .cards button small { color: var(--muted); }
+  .preTraits { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 720px; }
+  .preTraits li { background: var(--panel); border-radius: 8px; padding: 4px 8px; font-size: 13px; }
+  .preTraits small { color: var(--muted); }
   .cards button.on { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
   .overlay button.sub { background: #333845; }
   .cons { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; }
@@ -346,6 +356,8 @@ const CONFIG = {
 <div id="start" class="overlay">
   <h1>유닛 합성</h1>
   <div><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
+  <p>이번 판 보스 특성 (시드로 정해짐)</p>
+  <ul id="preTraits" class="preTraits"></ul>
   <p>시작 조건 카드 1장을 고르세요</p>
   <div id="condCards" class="cards"></div>
   <button id="condReroll" class="sub">다시 뽑기 (1회)</button>
@@ -499,7 +511,7 @@ function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지
 function spawnBoss(i) { // i === FINAL 이면 최종 보스
   const s = i === FINAL ? CONFIG.finalBoss : STAGES[i].boss, [x, y] = i === FINAL ? CONFIG.finalBoss.pos : STAGES[i].pos, c = CONFIG.boss;
   const hx = i === FINAL ? x : Math.max(20, x - 30);  // 건물 옆에 서 있음
-  const t = run.traits[i];   // 시드로 정해진 특성
+  const t = CONFIG.boss.nullify.includes(run.traits[i].name) ? { name: run.traits[i].name + ' 무효' } : run.traits[i];   // 시드로 정해진 특성 (대비형 조건으로 무효면 효과 없음)
   enemies.push({ boss: true, final: i === FINAL, stage: i, trait: t, hp: s.hp * (t.hp || 1), maxHp: s.hp * (t.hp || 1), atk: s.atk * (t.atk || 1),
                  aps: c.aps * (t.aps || 1), range: t.range || c.range, speed: c.speed * (t.speed || 1), reward: s.reward,
                  armor: t.armor || 0, thorns: t.thorns || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
@@ -728,7 +740,8 @@ function renderRun() {
     + `<li><small>점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
-    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b>[${t.name}]</b> <small>${t.desc}</small></li>`;
+    const off = CONFIG.boss.nullify.includes(t.name);
+    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b${off ? ' style="text-decoration:line-through"' : ''}>[${t.name}]</b> <small>${off ? '무효' : t.desc}</small></li>`;
   }).join('');
   $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
 }
@@ -1195,6 +1208,7 @@ for (const g of Object.keys(CONFIG.groups)) {
 CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u.group], 'unknown group', u.name)));
 console.assert(CONFIG.eventPool.names.length >= CONFIG.eventPool.count[1], 'eventPool: names fewer than max count');
 console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
+CONFIG.conditions.filter(c => c.nullify).forEach(c => c.nullify.forEach(n => console.assert(CONFIG.bossTraits.some(t => t.name === n), 'unknown trait in counter', c.name, n)));
 Object.keys(CONFIG.conditionTypes).forEach(t => console.assert(CONFIG.conditions.some(c => c.type === t), 'no start condition of type', t));
 console.assert(JSON.stringify(condOffer('TEST', 1).map(c => c.name)) === JSON.stringify(condOffer('TEST', 1).map(c => c.name)), 'condition offer not deterministic');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
@@ -1217,11 +1231,15 @@ CONFIG.constraints.forEach((c, i) => {
 const checkedConstraints = () => [...$('constraints').querySelectorAll('input:checked')].map(el => CONFIG.constraints[el.dataset.i]);
 function renderStart() {
   pre.seed = cleanSeed($('seedIn').value) || '0';
+  const traits = rollRun(pre.seed).traits, where = i => i === FINAL ? '최종' : `${i + 1}번`;
+  $('preTraits').innerHTML = traits.map((t, i) => `<li>${where(i)} <b>[${t.name}]</b> <small>${t.desc}</small></li>`).join('');
   const box = $('condCards');
   box.innerHTML = '';
   for (const c of condOffer(pre.seed, pre.rerolls)) {
     const t = CONFIG.conditionTypes[c.type], b = document.createElement('button');
-    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`;
+    const hits = c.nullify ? traits.map((tr, i) => c.nullify.includes(tr.name) ? where(i) : null).filter(Boolean) : null;   // 대비형: 이번 판에 걸리는 보스
+    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`
+      + (hits ? `<small style="color:${hits.length ? '#e1b3ff' : 'var(--muted)'}">이번 판: ${hits.length ? hits.join(', ') + ' 보스' : '해당 보스 없음'}</small>` : '');
     if (c === pre.chosen) b.className = 'on';
     b.onclick = () => { pre.chosen = c; renderStart(); };
     box.appendChild(b);
