@@ -160,18 +160,18 @@ const CONFIG = {
     { type: 'counter', name: '방패벽',   nullify: ['광폭', '신속'], desc: '모든 보스의 [광폭]·[신속] 특성 무효', apply: g => g.cfg.boss.nullify.push('광폭', '신속') },
     { type: 'counter', name: '정찰대',   nullify: ['저격', '소환사'], desc: '모든 보스의 [저격]·[소환사] 특성 무효', apply: g => g.cfg.boss.nullify.push('저격', '소환사') },
   ],
-  // 추가 제약 (시작 화면에서 원하는 만큼 켬). mult = 켤 때 점수 배율에 더해지는 값
-  // 점수 = scoreBase ÷ 클리어 시간(초) × (1 + 켠 제약 mult 합)
-  scoreBase: 1000000,
+  // 난이도 단계: 0단계는 제약 없음, k단계는 아래 목록의 앞에서 k개를 켬(위로 갈수록 쉬운 제약). mult = 점수 배율에 더해지는 값
+  // 점수 = scoreBase × (1 + 켠 제약 mult 합). 클리어 시간은 점수에 안 들어감 (타임어택 없음, 경쟁은 난이도별 연승 기록)
+  scoreBase: 100,
   constraints: [
-    { name: '사나운 적',   desc: '적·보스 공격력 +20%', mult: 0.2, apply: g => {
-        g.cfg.enemy.atk *= 1.2; g.cfg.stages.forEach(s => { s.boss.atk *= 1.2; }); g.cfg.finalBoss.atk *= 1.2; } },
-    { name: '단단한 적',   desc: '적·보스·건물 체력 +30%', mult: 0.25, apply: g => {
-        g.cfg.enemy.hp *= 1.3; g.cfg.stages.forEach(s => { s.boss.hp *= 1.3; s.buildingHp = Math.round(s.buildingHp * 1.3); }); g.cfg.finalBoss.hp *= 1.3; } },
     { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
     { name: '좁은 땅',     desc: '인구 최대 -5', mult: 0.15, apply: g => { g.cfg.supply.max -= 5; g.cfg.supply.base = Math.min(g.cfg.supply.base, g.cfg.supply.max); } },
+    { name: '사나운 적',   desc: '적·보스 공격력 +20%', mult: 0.2, apply: g => {
+        g.cfg.enemy.atk *= 1.2; g.cfg.stages.forEach(s => { s.boss.atk *= 1.2; }); g.cfg.finalBoss.atk *= 1.2; } },
     { name: '가난',       desc: '미네랄 증가 ×0.75', mult: 0.2, apply: g => { g.cfg.mineralPerSec *= 0.75; } },
     { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
+    { name: '단단한 적',   desc: '적·보스·건물 체력 +30%', mult: 0.25, apply: g => {
+        g.cfg.enemy.hp *= 1.3; g.cfg.stages.forEach(s => { s.boss.hp *= 1.3; s.buildingHp = Math.round(s.buildingHp * 1.3); }); g.cfg.finalBoss.hp *= 1.3; } },
     // 후반 버티기를 벌줌: 보스 강화는 시간만 늘리고 전체 강화는 중반 붕괴를 늘려서, 4번 지점부터의 강화 속도를 올림 (봇 측정 풀제약 50% → 25%, 패배 전부 4~5번)
     { name: '끝없는 증원', desc: '4번 지점부터 적 강화가 ×3 이후에도 분당 +15%', mult: 0.25, apply: g => { g.cfg.enemy.lateGrowth = { fromStage: 3, perMin: 0.15 }; } },
   ],
@@ -280,6 +280,10 @@ const CONFIG = {
   .cons { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; }
   .cons label { background: var(--panel); padding: 8px 12px; border-radius: 8px; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
   .cons small { color: var(--muted); }
+  .cons .new { outline: 1px solid #ffd54f; }
+  .levels { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .levels button { min-width: 40px; }
+  .levels button.on { box-shadow: 0 0 0 2px #fff; }
   #runBox { grid-area: run; }
   #runBox ul, #runBox ol { margin: 4px 0 8px; padding-left: 18px; }
   #runBox h3 { margin: 8px 0 0; font-size: 14px; }
@@ -361,7 +365,8 @@ const CONFIG = {
   <p>시작 조건 카드 1장을 고르세요</p>
   <div id="condCards" class="cards"></div>
   <button id="condReroll" class="sub">다시 뽑기 (1회)</button>
-  <p>추가 제약 — 켤수록 점수 배율이 올라가요</p>
+  <p>난이도 단계 — 단계마다 제약이 하나씩 늘어요</p>
+  <div id="levels" class="levels"></div>
   <div id="constraints" class="cons"></div>
   <p id="multText"></p>
   <p id="bestText"></p>
@@ -625,24 +630,36 @@ addEventListener('keydown', e => {
 });
 
 const fmtTime = s => `${Math.floor(s / 60)}분 ${Math.floor(s % 60)}초`;
-const BEST_KEY = 'unitMerge.best';
-function loadBest() { try { return JSON.parse(localStorage.getItem(BEST_KEY)); } catch { return null; } }
-const bestScore = b => b.score ?? Math.round(CONFIG.scoreBase / Math.max(1, b.time));   // 점수 없던 예전 기록은 배율 1로 환산
+const BEST_KEY = 'unitMerge.best2';   // 시간 점수였던 예전 기록(unitMerge.best)과 섞이지 않게 새 키
+const STREAK_KEY = 'unitMerge.streak', PENDING_KEY = 'unitMerge.pending', LEVEL_KEY = 'unitMerge.level';   // 단계별 { cur, best } / 진행 중인 판의 단계 / 마지막에 고른 단계
+function loadJson(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+function saveJson(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+const loadBest = () => loadJson(BEST_KEY);
+const streakOf = lv => (loadJson(STREAK_KEY) || {})[lv] || { cur: 0, best: 0 };
+function recordResult(lv, win) {   // 연승 갱신. 진 판(그리고 끝내지 않고 나간 판)은 그 단계 연승을 0으로
+  const all = loadJson(STREAK_KEY) || {}, st = all[lv] || { cur: 0, best: 0 };
+  st.cur = win ? st.cur + 1 : 0; st.best = Math.max(st.best, st.cur); all[lv] = st;
+  const saved = saveJson(STREAK_KEY, all); saveJson(PENDING_KEY, null);
+  return { ...st, saved };
+}
+{ const p = loadJson(PENDING_KEY); if (typeof p === 'number') recordResult(p, false); }   // 끝내지 않고 나간 판은 패배로 (새로고침으로 진 판을 지우는 걸 막음)
 
 function endGame(win) {
   state = win ? 'clear' : 'over';
   $('pick').hidden = true;
   $('overTitle').textContent = win ? '클리어!' : '게임오버';
   const cons = run.constraints.map(c => c.name);
-  let text = `시드 ${run.seed} · ${fmtTime(playTime)} · 처치 ${kills}\n시작 조건: ${run.conditions[0].name}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
-  if (win) {   // 최고 기록 = 가장 높은 점수
-    const score = Math.round(CONFIG.scoreBase / Math.max(1, playTime) * run.mult), best = loadBest();
+  let text = `시드 ${run.seed} · 난이도 ${run.level}단계 · ${fmtTime(playTime)} · 처치 ${kills}\n시작 조건: ${run.conditions[0].name}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
+  const st = recordResult(run.level, win);
+  if (!st.saved) text += '\n(이 브라우저에서는 연승·기록을 저장할 수 없어요)';
+  else text += win ? `\n${run.level}단계 ${st.cur}연승! (최고 ${st.best}연승)` : `\n${run.level}단계 연승이 끊겼어요 (최고 ${st.best}연승)`;
+  if (win) {   // 최고 기록 = 가장 높은 점수 (= 가장 높은 단계 클리어). 클리어 시간은 점수에 안 들어감
+    const score = Math.round(CONFIG.scoreBase * run.mult), best = loadBest();
     text += `\n점수 ${score}`;
-    if (!best || score > bestScore(best)) {
-      const rec = { score, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, condition: run.conditions[0].name, cards: run.cards.map(c => c.name) };
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(rec)); text += '\n🏆 새 최고 기록!'; }
-      catch { text += '\n(이 브라우저에서는 기록을 저장할 수 없어요)'; }
-    } else text += `\n최고 기록: ${bestScore(best)}점 (시드 ${best.seed})`;
+    if (!best || score > best.score) {
+      const rec = { score, level: run.level, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, condition: run.conditions[0].name, cards: run.cards.map(c => c.name) };
+      if (saveJson(BEST_KEY, rec)) text += '\n🏆 새 최고 기록!';
+    } else text += `\n최고 기록: ${best.score}점 (${best.level}단계, 시드 ${best.seed})`;
   }
   $('overText').textContent = text;
   $('over').hidden = false;
@@ -700,9 +717,11 @@ function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤�
 }
 
 const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
-function startRun(seed, cond, cons) {
-  const r = rollRun(seed);
-  run = { seed, conditions: [cond], constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
+const levelCons = lv => CONFIG.constraints.slice(0, lv);
+function startRun(seed, cond, level) {
+  const r = rollRun(seed), cons = levelCons(level);
+  run = { seed, level, conditions: [cond], constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
+  saveJson(PENDING_KEY, level);
   events = r.events;
   cardRng = rngFor(seed, 'cards');
   rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
@@ -737,7 +756,7 @@ function renderRun() {
   $('seedShow').textContent = run.seed;
   $('condList').innerHTML = run.conditions.map(c => `<li><b>${c.name}</b> <small>${CONFIG.conditionTypes[c.type].label} · ${c.desc}</small></li>`).join('')
     + run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
-    + `<li><small>점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
+    + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
     const off = CONFIG.boss.nullify.includes(t.name);
@@ -1220,15 +1239,15 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
   if (!i) console.assert(d - 30 > B.regen.radius + CONFIG.boss.guardRadius, 'stage 1 overlaps regen zone');
 });
 console.assert(CONFIG.supply.base <= CONFIG.supply.max && CONFIG.supply.step > 0, 'supply config');
-// 시작 화면: 시드 → 시작 조건 카드 3장 중 1장 선택 (다시 뽑기 1회), 추가 제약은 원하는 만큼
+// 시작 화면: 시드 → 시작 조건 카드 4장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-const pre = { seed: '', rerolls: 0, chosen: null };
-CONFIG.constraints.forEach((c, i) => {
-  const l = document.createElement('label');
-  l.innerHTML = `<input type="checkbox" id="con${i}" data-i="${i}"> <span><b>${c.name}</b> <small>${c.desc} · 배율 +${c.mult.toFixed(2)}</small></span>`;
-  $('constraints').appendChild(l);
-});
-const checkedConstraints = () => [...$('constraints').querySelectorAll('input:checked')].map(el => CONFIG.constraints[el.dataset.i]);
+const pre = { seed: '', rerolls: 0, chosen: null, level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
+for (let lv = 0; lv <= CONFIG.constraints.length; lv++) {
+  const b = document.createElement('button');
+  b.className = 'sub'; b.textContent = lv; b.dataset.lv = lv;
+  b.onclick = () => { pre.level = lv; saveJson(LEVEL_KEY, lv); renderStart(); };
+  $('levels').appendChild(b);
+}
 function renderStart() {
   pre.seed = cleanSeed($('seedIn').value) || '0';
   const traits = rollRun(pre.seed).traits, where = i => i === FINAL ? '최종' : `${i + 1}번`;
@@ -1247,16 +1266,19 @@ function renderStart() {
   $('condReroll').disabled = pre.rerolls > 0;
   $('go').disabled = !pre.chosen;
   $('go').textContent = pre.chosen ? '시작' : '시작 조건을 고르세요';
-  $('multText').textContent = `점수 배율 ×${scoreMult(checkedConstraints()).toFixed(2)}`;
+  [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.lv === pre.level));
+  const cons = levelCons(pre.level), st = streakOf(pre.level);
+  $('constraints').innerHTML = cons.map((c, i) => `<label${i === pre.level - 1 ? ' class="new"' : ''}><span><b>${c.name}</b> <small>${c.desc}</small></span></label>`).join('')
+    || '<label><span><small>제약 없음</small></span></label>';
+  $('multText').textContent = `${pre.level}단계 · 클리어 점수 ${Math.round(CONFIG.scoreBase * scoreMult(cons))} · 연승 ${st.cur} (최고 ${st.best})`;
 }
 $('seedIn').value = newSeed();
 $('seedIn').oninput = () => { pre.rerolls = 0; pre.chosen = null; renderStart(); };   // 시드가 바뀌면 다시 뽑기도 초기화
 $('newSeed').onclick = () => { $('seedIn').value = newSeed(); $('seedIn').oninput(); };
 $('condReroll').onclick = () => { pre.rerolls = 1; pre.chosen = null; renderStart(); };
-$('constraints').onchange = renderStart;
-$('go').onclick = () => { if (pre.chosen) startRun(pre.seed, pre.chosen, checkedConstraints()); };
+$('go').onclick = () => { if (pre.chosen) startRun(pre.seed, pre.chosen, pre.level); };
 const best = loadBest();
-$('bestText').textContent = best ? `최고 기록: ${bestScore(best)}점 · ${fmtTime(best.time)} · 시드 ${best.seed}${best.mult ? ` · 배율 ×${best.mult.toFixed(2)}` : ''}` : '';
+$('bestText').textContent = best ? `최고 기록: ${best.score}점 · ${best.level}단계 · 시드 ${best.seed}` : '';
 renderStart();
 state = 'ready';
 renderList();

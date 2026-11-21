@@ -3,7 +3,7 @@
 // 사용법: 브라우저에서 index.html을 연 탭의 콘솔(또는 Claude 브라우저 패널의 javascript 실행)에
 // 이 파일 내용을 붙여 넣고 실행한 뒤:
 //   await measure(20, false)                      // 노제약 20판 (시드 S0~S19)
-//   await measure(20, true)                       // 풀제약 20판
+//   await measure(20, true)                       // 풀제약(난이도 7단계) 20판
 //   await measure(20, true, 'CONFIG.enemy.fieldCap = 45;')   // 후보 수치를 시뮬레이션 안에서만 적용
 //   await measure(20, true, "HOLD = () => setMode('front', 2); HOLD();")   // 공격하지 않을 때 늘 전선(3단계)
 //   await measure(20, false, 'IDLE = SMART;')   // 전선 봇: 여유 있을 때만 전선, 다치면 기지 (농성 봇과 비교)
@@ -39,7 +39,7 @@ var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   [...$('condCards').children].find(b => b.innerText.startsWith('안정형')).click();
-  [...$('constraints').querySelectorAll('input')].forEach(i => { i.checked = !!consAll; });
+  pre.level = consAll ? CONFIG.constraints.length : 0;
   $('go').click(); auto.on = true; auto.upTo = 9;
 }
 function botRun(maxSecs) {
