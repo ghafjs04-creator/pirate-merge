@@ -212,7 +212,7 @@ const CONFIG = {
     guardRadius: 160,     // 대기 중일 때 기지에서 이 거리 안의 적만 공격
     regen: { radius: 160, perSec: 0.05 },  // 본진 회복: 반경(px) 안에서 싸우는 중에도 초당 최대체력의 5%. 적 성장이 회복을 넘어설 때만 유닛이 죽음
     zoneWarn: { threshold: 0, smooth: 2, cooldown: 15 },
-    vital: { minGrade: 9, below: 0.35, reset: 0.6 },   // 주요 유닛(순위 9 = 1급 이상): 체력바 크게·맨 위에 그림, below 아래로 떨어지면 빨간 테두리 + 알림 (reset 위로 회복하면 다시 알림 가능)  // 본진 열세 경고: 구역 안 유닛이 받는 피해가 회복 능력보다 크면 (smooth초 평균, 최대체력 합 대비), 경고는 cooldown초마다 최대 1번
+    vital: { minGrade: 9, topFrom: 3, below: 0.35, reset: 0.6 },   // 주요 유닛 = 순위 minGrade(1급) 이상 + 지금 가진 최고 등급(그 등급이 topFrom=7급 이상일 때): 체력바 크게·맨 위에 그림, below 아래로 떨어지면 빨간 테두리 + 알림 (reset 위로 회복하면 다시 알림 가능)  // 본진 열세 경고: 구역 안 유닛이 받는 피해가 회복 능력보다 크면 (smooth초 평균, 최대체력 합 대비), 경고는 cooldown초마다 최대 1번
   },
 };
 </script>
@@ -764,7 +764,8 @@ function step(dt) {
   const losing = zoneTrend > Z.threshold;
   if (losing && !zoneLosing && playTime - zoneWarnAt > Z.cooldown) { toast('⚠️ 본진 열세: 기지 근처 피해가 회복보다 커요'); zoneWarnAt = playTime; }
   zoneLosing = losing;
-  for (const u of units) if (u.grade >= B.vital.minGrade) {   // 주요 유닛 위험 알림
+  const top = topGrade();
+  for (const u of units) if (isVital(u, top)) {   // 주요 유닛 위험 알림
     const f = u.hp / u.maxHp;
     if (!u.warned && f < B.vital.below && f > 0) { u.warned = true; toast(`⚠️ ${gradeName(u.grade)} ${u.name} 체력 ${Math.round(f * 100)}%`); }
     else if (f > B.vital.reset) u.warned = false;
@@ -855,7 +856,7 @@ function draw() {
     if (e.boss) { ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`[${e.trait.name}]`, e.x, e.y - r - 14); }
   }
   ctx.font = 'bold 10px system-ui';
-  const VT = B.vital, byGrade = [...units].sort((a, b) => a.grade - b.grade);   // 고등급을 나중에(위에) 그림
+  const VT = B.vital, top = topGrade(), byGrade = [...units].sort((a, b) => a.grade - b.grade);   // 고등급을 나중에(위에) 그림
   for (const u of byGrade) {
     const c = CONFIG.grades[u.grade - 1].color, r = 6 + u.grade * 0.5;
     ctx.fillStyle = c; ctx.strokeStyle = CONFIG.groups[u.group].color; ctx.lineWidth = 2;
@@ -865,11 +866,11 @@ function draw() {
     if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if (u.healing) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, r + 3, 0, 7); ctx.stroke(); }
     if (u.order) { ctx.strokeStyle = '#ffeb3b66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.order.x, u.order.y); ctx.stroke(); }
-    if (u.grade >= VT.minGrade && u.hp < u.maxHp * VT.below) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, r + 8 + 2 * Math.sin(playTime * 8), 0, 7); ctx.stroke(); }   // 위험
+    if (isVital(u, top) && u.hp < u.maxHp * VT.below) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, r + 8 + 2 * Math.sin(playTime * 8), 0, 7); ctx.stroke(); }   // 위험
     ctx.fillStyle = '#000'; ctx.fillText(CONFIG.grades[u.grade - 1].mark, u.x, u.y + 3.5);
   }
   for (const u of byGrade) {   // 체력바는 몸통 위에, 주요 유닛은 크게
-    const c = CONFIG.grades[u.grade - 1].color, big = u.grade >= VT.minGrade;
+    const c = CONFIG.grades[u.grade - 1].color, big = isVital(u, top);
     hpBar(u, c, big ? 34 : 22, big ? 22 : 16, big ? 6 : 4);
   }
   if (drag && drag.moved && drag.box) {
@@ -893,6 +894,11 @@ function drawMinimap() {   // 화면 좌표
   ctx.strokeStyle = '#ffffff55'; ctx.strokeRect(MM.x, MM.y, MM.size, MM.size);
 }
 
+function isVital(u, top) {   // top = 지금 가진 최고 등급
+  const VT = B.vital;
+  return u.grade >= VT.minGrade || (u.grade === top && top >= VT.topFrom);
+}
+const topGrade = () => units.reduce((m, u) => Math.max(m, u.grade), 0);
 function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
   const byId = new Map(units.map(u => [u.id, u]));
   for (const li of $('units').children) {
