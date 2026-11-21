@@ -29,6 +29,7 @@ const CONFIG = {
     maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
   },
   autoMerge: { on: false, upTo: 3 },
+  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40 },   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 시민 비용 × 2^(순위-1) × 이 비율 (그 등급을 같은 등급 합성으로 만드는 시민 값의 절반)  // 자동 합성 기본값: upTo = 이 순위 이하(3 = 7급 이하)끼리 자동 합성
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
@@ -232,6 +233,7 @@ const CONFIG = {
   button.mode { background:#333845; }
   button.mode.on { background: var(--danger); }
   button.mode.on#hold { background: var(--accent); }
+  button.mode.front.on { background: #ff9800; color:#000; }
   label { display:inline-flex; align-items:center; gap:4px; }
   input[type=number] { width: 3.5em; background:#262a34; color:var(--text); border:1px solid #3a3f4b; border-radius:6px; padding:4px; font-size:15px; }
   #mineral { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -301,6 +303,9 @@ const CONFIG = {
     <button id="potion">회복 포션</button>
     <button id="attack" class="mode">공격</button>
     <button id="hold" class="mode on">후퇴</button>
+    <button id="front0" class="mode front" data-lv="0">전선</button>
+    <button id="front1" class="mode front" data-lv="1">전선</button>
+    <button id="front2" class="mode front" data-lv="2">전선</button>
     <label><input type="checkbox" id="autoOn"> 자동 합성</label>
     <label><select id="autoUpTo"></select> 이하</label>
     <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 적 강도 ×<b id="power">1.00</b></span>
@@ -376,6 +381,7 @@ let units = [];          // 아군 (전장 위 유닛 = 목록의 유닛)
 let enemies = [];        // 일반 적 + 보스
 let selected = [];       // 선택한 유닛 id (최대 2)
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
+let frontLv = 0;   // 전선 모드 단계
 let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTimer = 0, kills = 0, flashes = [], state = 'play';
 const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
 const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
@@ -471,6 +477,13 @@ function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return;   // 필드 상한
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
                  reward: e.reward * (1 + e.bounty) * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+}
+const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
+function frontPoint(lv) {   // 기지→활성 지점 선 위에서 처치 보상 배율이 levels[lv]인 곳 (보스 영역 밖까지만)
+  const L = CONFIG.enemy.locReward, F = CONFIG.front, [sx, sy] = curStage().pos, D = Math.hypot(sx - BX, sy - BY);
+  const fMax = Math.max(0, (D - CONFIG.boss.guardRadius - F.bossMargin) / D);
+  const f = Math.min((F.levels[lv] - L.near) / (L.far - L.near), fMax);
+  return { x: BX + (sx - BX) * f, y: BY + (sy - BY) * f, mul: L.near + (L.far - L.near) * f };
 }
 function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지 앞 near, 활성 지점 앞 far
   const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos;
@@ -723,14 +736,17 @@ function step(dt) {
   autoMerge();
 
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
+  const fp = frontPoint(frontLv), near = (e, x, y) => Math.hypot(e.x - x, e.y - y) < B.guardRadius;
   const targets = mode === 'attack' ? (active ? enemies.concat(active) : enemies)
-                                    : enemies.filter(e => Math.hypot(e.x - BX, e.y - BY) < B.guardRadius);
+                : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && !inBossZone(e)) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
+                : enemies.filter(e => near(e, BX, BY));
   units.forEach((u, i) => {
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
     const t = nearest(u, targets);
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
+    else if (mode === 'front') moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
     else moveTo(u, BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16, dt); // 기지 주변 대기 자리
   });
   const prey = base.hp > 0 ? units.concat(base) : units;
@@ -819,6 +835,11 @@ function draw() {
   for (const b of buildings) ctx.lineTo(b.x, b.y);
   ctx.lineTo(...CONFIG.finalBoss.pos); ctx.stroke(); ctx.setLineDash([]);
   // 기지
+  if (mode === 'front') {   // 전선 위치와 배율
+    const fp = frontPoint(frontLv);
+    ctx.strokeStyle = '#ff9800aa'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(fp.x, fp.y, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ff9800'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`전선 ×${fp.mul.toFixed(1)}`, fp.x, fp.y - B.guardRadius - 6);
+  }
   ctx.fillStyle = zoneLosing ? '#ff4f4f44' : '#4f8cff22'; ctx.beginPath(); ctx.arc(BX, BY, B.regen.radius, 0, 7); ctx.fill();   // 회복 구역 (열세면 빨강)
   ctx.strokeStyle = '#4f8cff66'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(BX, BY, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);   // 대기 중 방어 범위
   ctx.fillStyle = base.hp > 0 ? '#4f8cff' : '#33415c'; ctx.fillRect(BX - 14, BY - 14, 28, 28);
@@ -911,6 +932,7 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
 }
 function renderHud() {
   renderListHp();
+  document.querySelectorAll('button.front').forEach(b => { b.textContent = `전선 ×${frontPoint(+b.dataset.lv).mul.toFixed(1)}`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
   $('mineral').textContent = Math.floor(mineral);
   $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
@@ -1110,14 +1132,16 @@ $('supply').onclick = () => {
   renderList();
 };
 
-function setMode(m) {
-  mode = m;
-  units.forEach(u => delete u.order);   // 공격/후퇴를 누르면 개별 이동 명령 해제
+function setMode(m, lv = frontLv) {
+  mode = m; frontLv = lv;
+  units.forEach(u => delete u.order);   // 모드 버튼을 누르면 개별 이동 명령 해제
   $('attack').classList.toggle('on', m === 'attack');
   $('hold').classList.toggle('on', m === 'hold');
+  document.querySelectorAll('button.front').forEach(b => b.classList.toggle('on', m === 'front' && +b.dataset.lv === lv));
 }
 $('attack').onclick = () => setMode('attack');
 $('hold').onclick = () => setMode('hold');
+document.querySelectorAll('button.front').forEach(b => { b.onclick = () => setMode('front', +b.dataset.lv); });
 
 $('autoOn').checked = auto.on;
 // 자동 합성 기준: 9급 ~ 특급 (특급끼리는 전설이 됨)
