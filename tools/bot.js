@@ -50,7 +50,7 @@ function botRun(maxSecs) {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) setMode('hold');
     } else if (maxP >= tgt && hpFrac > 0.85) setMode('attack');
-    while (mineral >= CONFIG.citizenCost && canSpawn()) { mineral -= CONFIG.citizenCost; units.push(makeUnit(1)); }
+    while (buyCitizen()) {}
     if (!canSpawn() && popCap() < CONFIG.supply.max && mineral >= supplyCost()) { mineral -= supplyCost(); supplyBuys++; }
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];

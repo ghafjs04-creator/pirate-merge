@@ -12,10 +12,8 @@ const CONFIG = {
   mineralPerSec: 0.8,     // 초당 자동 수입 (이전 2의 40%)
   incomeStats: { key: 'F2', window: 60 },   // 개발용 수입 통계: 켜고 끄는 키, 집계 기간(초)
   citizenCost: 10,        // 시민(9급) 뽑기 비용
-  premium: {              // 고급 시민 뽑기: 비용과 나오는 등급별 확률 (grade = 순위: 1=9급, 2=8급, 3=7급)
-    cost: 40,
-    odds: [ { grade: 1, p: 0.55 }, { grade: 2, p: 0.35 }, { grade: 3, p: 0.10 } ],
-  },
+  citizenElite: 0,        // 시민 뽑기가 8급으로 나올 확률 (정예 징병 카드로 올라감)
+  citizenBulk: 5,         // 묶음 뽑기 버튼 한 번에 뽑는 최대 수
   supply: {               // 인구수: 동시에 보유할 수 있는 유닛 수
     base: 20,             // 기본
     step: 5,              // 한 번 늘릴 때 +5
@@ -84,16 +82,17 @@ const CONFIG = {
     reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
     bounty: 0,            // 현상금 카드 장수. 보상 × (1 + bounty), 곱이 아니라 합으로 쌓임
     fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
-    finalAfterCap: 0.15,  // 최종 단계에서는 ×3 이후에도 분당 +15% (못 잡는 최종 보스 앞에서 판이 끝없이 늘어지지 않게)
+    finalAfterCap: 0.1,   // 최종 단계에서는 ×3 이후에도 분당 +10% (못 잡는 최종 보스 앞에서 판이 끝없이 늘어지지 않게)
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
+  // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림
   stages: [
-    { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1,   boss: { hp:   900, atk:   25, reward:   60 } },
-    { pos: [ 350,  540], buildingHp:  2500, enemyMul: 2.5, boss: { hp:  3000, atk:   70, reward:  150 } },
-    { pos: [ 870,  830], buildingHp:  7000, enemyMul: 6,   boss: { hp:  9000, atk:  180, reward:  400 } },
-    { pos: [ 430,  150], buildingHp: 20000, enemyMul: 15,  boss: { hp: 26000, atk:  450, reward: 1000 } },
-    { pos: [1140,  510], buildingHp: 55000, enemyMul: 35,  boss: { hp: 70000, atk: 1100, reward: 2500 } },
+    { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 1,   boss: { hp:  1125, atk:   31, reward:   60 } },
+    { pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 2.5, boss: { hp:  4800, atk:  112, reward:  150 } },
+    { pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
+    { pos: [ 430,  150], buildingHp: 20000, enemyMul: 15,   boss: { hp: 26000, atk:  450, reward: 1000 } },
+    { pos: [1140,  510], buildingHp: 55000, enemyMul: 35,   boss: { hp: 70000, atk: 1100, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 200000, atk: 2500, reward: 0 },
   finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
@@ -108,8 +107,8 @@ const CONFIG = {
   upgrades: {
     atkPerLevel: 0.10,    // 공격 업그레이드 1레벨당 공격력 +10%
     defPerLevel: 0.10,    // 방어 업그레이드 1레벨당 받는 피해 ÷(1 + 0.1×레벨)
-    baseCost: 40,         // 0→1레벨 비용
-    costGrowth: 1.6,      // 레벨마다 비용 ×1.6
+    baseCost: 8,          // 0→1레벨 비용. 초반 1~2레벨이 시민과 견줄 만하게 (40이면 초반엔 시민이 10배 나았음)
+    costGrowth: 2,        // 레벨마다 비용 ×2. 한 줄 최대까지 약 8,200으로 예전(40부터 ×1.6, 약 7,300)과 비슷해 후반은 그대로
     maxLevel: 10,
   },
   potion: { baseCost: 60, costGrowth: 1.3, cooldown: 20 },  // 전체 회복 포션: 쓸 때마다 가격 ×1.3, 재사용 대기 20초
@@ -185,8 +184,7 @@ const CONFIG = {
     { name: '응급 키트',     desc: '포션 재사용 대기 ×0.5', apply: g => { g.cfg.potion.cooldown *= 0.5; } },
     { name: '약초 재배',     desc: '포션 기본 가격 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; } },
     { name: '막사 증축',     desc: '기본 인구 +5, 인구 최대 +10', apply: g => { g.cfg.supply.base += 5; g.cfg.supply.max += 10; } },
-    { name: '귀족 징병',     desc: '고급 시민 확률 9급/8급/7급 35/45/20%', apply: g => {
-        g.cfg.premium.odds = [ { grade: 1, p: 0.35 }, { grade: 2, p: 0.45 }, { grade: 3, p: 0.20 } ]; } },
+    { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
         g.cfg.battle.regen.perSec *= 2; } },
@@ -293,7 +291,7 @@ const CONFIG = {
     <span>유닛 <b id="pop"></b></span>
     <button id="supply"></button>
     <button id="buy">시민 뽑기 (<span id="cost"></span>)</button>
-    <button id="premium">고급 시민 (<span id="pcost"></span>)</button>
+    <button id="buy5">시민 ×<span id="bulkN"></span></button>
     <button id="merge" disabled>선택한 2마리 합성</button>
     <button id="fire" disabled>선택 해고</button>
     <span id="mergePreview" class="preview"></span>
@@ -416,10 +414,11 @@ let rngs = null;   // startRun에서 설정. 판 시작 전에는 Math.random
 const rnd = tag => rngs ? rngs[tag]() : Math.random();
 const rand = (n, tag = 'pos') => rnd(tag) * n;
 
-function pickTable(table, key = 'add') {
-  let r = rnd('gacha');
-  for (const o of table) { if ((r -= o.p) < 0) return o[key]; }
-  return table[table.length - 1][key]; // 확률 합이 1 미만일 때 대비
+function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇도 이 함수를 씀
+  if (mineral < CONFIG.citizenCost || !canSpawn()) return false;
+  mineral -= CONFIG.citizenCost;
+  units.push(makeUnit(rnd('gacha') < CONFIG.citizenElite ? 2 : 1));
+  return true;
 }
 
 const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
@@ -468,7 +467,7 @@ function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5
   const e = CONFIG.enemy, k = enemyMul();
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return;   // 필드 상한
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
-                 reward: e.reward * (1 + e.bounty) * curStage().enemyMul, x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+                 reward: e.reward * (1 + e.bounty) * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
 }
 function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지 앞 near, 활성 지점 앞 far
   const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos;
@@ -884,7 +883,7 @@ function drawMinimap() {   // 화면 좌표
 function renderHud() {
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
   $('mineral').textContent = Math.floor(mineral);
-  $('buy').disabled = mineral < CONFIG.citizenCost || !canSpawn();
+  $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
   $('pop').textContent = `${units.length}/${popCap()}`;
   const maxed = popCap() >= CONFIG.supply.max;
   $('supply').textContent = maxed ? '인구 최대' : `인구 +${CONFIG.supply.step} (${supplyCost()})`;
@@ -903,7 +902,6 @@ function renderHud() {
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
   $('potion').disabled = potionCd > 0 || mineral < pc || state !== 'play';
-  $('premium').disabled = mineral < CONFIG.premium.cost || !canSpawn();
   for (const b of $('ups').querySelectorAll('button')) {
     const lv = levels[b.dataset.g][b.dataset.k], max = lv >= CONFIG.upgrades.maxLevel;
     b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${upCost(lv)})`}`;
@@ -913,7 +911,7 @@ function renderHud() {
 
 function renderList() {
   $('cost').textContent = CONFIG.citizenCost;
-  $('pcost').textContent = CONFIG.premium.cost;
+  $('bulkN').textContent = CONFIG.citizenBulk;
   $('count').textContent = units.length;
   $('selCount').textContent = selected.length;
   renderMergePreview();
@@ -936,12 +934,8 @@ function renderList() {
   renderHud();
 }
 
-$('buy').onclick = () => {
-  if (mineral < CONFIG.citizenCost || !canSpawn()) return;
-  mineral -= CONFIG.citizenCost;
-  units.push(makeUnit(1));
-  renderList();
-};
+$('buy').onclick = () => { if (buyCitizen()) renderList(); };
+$('buy5').onclick = () => { let n = 0; while (n < CONFIG.citizenBulk && buyCitizen()) n++; if (n) renderList(); };
 
 $('fire').onclick = fireSelected;
 $('merge').onclick = () => {
@@ -983,12 +977,6 @@ function triggerEvent(v) {
   toast(`✨ ${v.name} 이벤트 발생! ${msg}`);
 }
 
-$('premium').onclick = () => {
-  if (mineral < CONFIG.premium.cost || !canSpawn()) return;
-  mineral -= CONFIG.premium.cost;
-  units.push(makeUnit(pickTable(CONFIG.premium.odds, 'grade')));
-  renderList();
-};
 
 $('potion').onclick = () => {
   const c = potionCost();
@@ -1140,7 +1128,6 @@ Object.keys(CONFIG.conditionTypes).forEach(t => console.assert(CONFIG.conditions
 console.assert(JSON.stringify(condOffer('TEST', 1).map(c => c.name)) === JSON.stringify(condOffer('TEST', 1).map(c => c.name)), 'condition offer not deterministic');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
 console.assert(JSON.stringify(r1) === JSON.stringify(r2) && r1.events.length >= CONFIG.eventPool.count[0], 'seed not deterministic or events missing');
-console.assert(Math.abs(CONFIG.premium.odds.reduce((s, o) => s + o.p, 0) - 1) < 1e-9, 'premium odds must sum to 1');
 
 STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 1번 지점 보스 범위가 회복 구역과 겹치지 않음
   const d = Math.hypot(s.pos[0] - BX, s.pos[1] - BY), prev = i ? Math.hypot(STAGES[i - 1].pos[0] - BX, STAGES[i - 1].pos[1] - BY) : 0;
