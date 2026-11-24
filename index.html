@@ -27,6 +27,7 @@ const CONFIG = {
     // 결과 순위 = ceil(두 순위의 평균) + α (최대 maxGrade). α는 +1 또는 +2
     plus2: 0.2,           // α = +2 확률 (나머지 80%는 +1). +1이 기본 템포, +2는 행운. 불운 보정 없음
     maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
+    baseOnly: true,       // 두 유닛이 모두 본진 회복 구역(battle.regen.radius) 안에 있을 때만 합성. "나가서 벌고, 돌아와 합성"
   },
   autoMerge: { on: false, upTo: 3 },
   front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40 },   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
@@ -549,8 +550,12 @@ function fight(a, t, dt, color) {
 }
 
 const canMerge = (a, b) => a.grade === b.grade;   // 같은 등급끼리만 (계단 합성 이득을 없앰, CLAUDE.md)
+const inBase = u => Math.hypot(u.x - BX, u.y - BY) < B.regen.radius;
+const mergeBlock = (a, b) => !canMerge(a, b) ? '같은 등급끼리만 합성할 수 있어요'   // 합성할 수 없는 이유 (가능하면 null)
+  : CONFIG.merge.baseOnly && !(inBase(a) && inBase(b)) ? '본진(회복 구역) 밖 유닛은 합성할 수 없어요' : null;
 function doMerge(a, b, isAuto) {
-  if (!canMerge(a, b)) return toast('같은 등급끼리만 합성할 수 있어요');
+  const why = mergeBlock(a, b);
+  if (why) return toast(why);
   let g = mergeResult(a.grade, b.grade);
   units = units.filter(u => u !== a && u !== b);
   const capped = g === LEGEND && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit;
@@ -571,7 +576,8 @@ function renderMergePreview() {
   const el = $('mergePreview'), pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
   if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%`; return; }
   const [a, b] = pair;
-  if (!canMerge(a, b)) { el.innerHTML = '<span class="low">같은 등급끼리만 합성할 수 있어요</span>'; return; }
+  const why = mergeBlock(a, b);
+  if (why) { el.innerHTML = `<span class="low">${why}</span>`; return; }
   const otherLegend = units.some(u => u.grade === LEGEND && u !== a && u !== b);
   const parts = mergeOutcomes(a.grade, b.grade).map(o => {
     const g = o.g === LEGEND && otherLegend ? LEGEND - 1 : o.g;   // 전설 보유 중이면 특급
@@ -599,7 +605,7 @@ function fireSelected() {
 function autoMerge() {
   if (!auto.on) return;
   for (let g = 1; g <= auto.upTo; g++) {
-    const same = units.filter(u => u.grade === g);
+    const same = units.filter(u => u.grade === g && (!CONFIG.merge.baseOnly || inBase(u)));   // 본진 밖 유닛은 돌아오면 합성
     if (same.length >= 2) { doMerge(same[0], same[1], true); g = 0; } // 결과가 다시 기준 등급 이하일 수 있어 처음부터
   }
 }
@@ -978,6 +984,7 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
     bar.style.background = f < B.vital.below ? 'var(--danger)' : f < B.vital.reset ? '#ffb74d' : '#66bb6a';
   }
 }
+let lastMergeWhy = null;
 function renderHud() {
   renderListHp();
   document.querySelectorAll('button.front').forEach(b => { const p = frontPoint(+b.dataset.lv); b.textContent = `전선 ×${p.mul.toFixed(1)} · 회복 ${Math.round(regenAt(p) * 100)}%`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
@@ -989,7 +996,9 @@ function renderHud() {
   $('supply').textContent = maxed ? '인구 최대' : `인구 +${CONFIG.supply.step} (${supplyCost()})`;
   $('supply').disabled = maxed || mineral < supplyCost() || state !== 'play';
   const pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
-  $('merge').disabled = pair.length !== 2 || !canMerge(...pair) || state !== 'play';
+  const why = pair.length === 2 ? mergeBlock(...pair) : null;
+  $('merge').disabled = pair.length !== 2 || !!why || state !== 'play';
+  if (why !== lastMergeWhy) { lastMergeWhy = why; renderMergePreview(); }   // 유닛이 본진을 드나들면 안내문도 바뀜
   $('fire').disabled = !pair.length || state !== 'play';
   if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
   $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}` : '최종 보스';
