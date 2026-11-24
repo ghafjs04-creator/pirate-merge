@@ -27,11 +27,13 @@ const CONFIG = {
     // 결과 순위 = ceil(두 순위의 평균) + α (최대 maxGrade). α는 +1 또는 +2
     plus2: 0.2,           // α = +2 확률 (나머지 80%는 +1). +1이 기본 템포, +2는 행운. 불운 보정 없음
     maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
+    dup: 0,               // 복제: 합성할 때 이 확률로 재료 하나가 남음 (복제 카드로 올라감)
+    maxDup: 0.4,          // 복제 확률 상한. 0.4면 특급 하나에 시민 약 69명(복제 없으면 512명, +2 운 제외)
     baseOnly: true,       // 두 유닛이 모두 본진 회복 구역(battle.regen.radius) 안에 있을 때만 합성. "나가서 벌고, 돌아와 합성"
   },
   autoMerge: { on: false, upTo: 3 },
   front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40 },   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
-  refundRate: 0.5,       // 해고 환급: 시민 비용 × 2^(순위-1) × 이 비율 (그 등급을 같은 등급 합성으로 만드는 시민 값의 절반)  // 자동 합성 기본값: upTo = 이 순위 이하(3 = 7급 이하)끼리 자동 합성
+  refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
     { name: '8급',  mark: '8',  color: '#8bc34a', units: [ { name: '창병', role: 'melee', group: 'infantry' }, { name: '석궁병', role: 'ranged', group: 'mech' }, { name: '견습술사', role: 'ranged', group: 'psionic' } ] },
@@ -184,6 +186,7 @@ const CONFIG = {
     { name: '비행 편대',     desc: '비행 공격·방어 +1', apply: g => { g.up('air', 'atk'); g.up('air', 'def'); } },
     { name: '사이오닉 각성', desc: '사이오닉 공격 +2', apply: g => g.up('psionic', 'atk', 2) },
     { name: '전군 정비',     desc: '모든 그룹 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
+    { name: '복제',          desc: '합성할 때 20% 확률로 재료 하나가 남음 (중복 가능, 최대 40%)', apply: g => { g.cfg.merge.dup += 0.2; } },
     { name: '행운의 합성',   desc: '합성 +2 확률 +20%p (중복 가능, 최대 90%)', apply: g => { g.cfg.merge.plus2 += 0.20; } },
     { name: '광산 확장',     desc: '미네랄 증가 ×1.5', apply: g => { g.cfg.mineralPerSec *= 1.5; } },
     { name: '현상금',        desc: '일반 적 처치 보상 +100% (중복 시 합산)', apply: g => { g.cfg.enemy.bounty += 1; } },
@@ -446,7 +449,9 @@ const rand = (n, tag = 'pos') => rnd(tag) * n;
 function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇도 이 함수를 씀
   if (mineral < CONFIG.citizenCost || !canSpawn()) return false;
   mineral -= CONFIG.citizenCost;
-  units.push(makeUnit(rnd('gacha') < CONFIG.citizenElite ? 2 : 1));
+  const u = makeUnit(rnd('gacha') < CONFIG.citizenElite ? 2 : 1);
+  u.cost = CONFIG.citizenCost;   // 정예 징병으로 8급이 나와도 낸 돈은 시민 1명
+  units.push(u);
   return true;
 }
 
@@ -467,6 +472,7 @@ const gradeName = g => CONFIG.grades[g - 1].name;
 const LEGEND = CONFIG.maxGrade;
 
 const plus2Chance = () => Math.min(CONFIG.merge.maxPlus2, CONFIG.merge.plus2);
+const dupChance = () => Math.min(CONFIG.merge.maxDup, CONFIG.merge.dup);
 function mergeOutcomes(a, b) {   // 가능한 결과와 확률 (미리보기와 실제 합성이 같이 씀)
   const base = Math.ceil((a + b) / 2), p2 = plus2Chance(), max = CONFIG.maxGrade;
   const out = [ { g: Math.min(max, base + 1), p: 1 - p2 }, { g: Math.min(max, base + 2), p: p2 } ];
@@ -481,7 +487,8 @@ function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
   const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length, 'unit'))];
   const [hp, atk, aps, range, speed] = CONFIG.stats[grade - 1], r = CONFIG.roles[t.role];
   return { id: nextId++, grade, name: t.name, role: t.role, group: t.group, maxHp: hp * r.hp, hp: hp * r.hp,
-           atk: atk * r.atk, aps, range: range * r.range, speed, x, y, cd: 0 };
+           atk: atk * r.atk, aps, range: range * r.range, speed, x, y, cd: 0,
+           cost: CONFIG.citizenCost * 2 ** (grade - 1) };   // 해고 환급 기준. 선물 유닛은 시민 값, 산 유닛·합성 결과는 실제로 쓴 미네랄로 덮어씀
 }
 
 const curStage = () => STAGES[Math.min(stage, FINAL - 1)];   // 최종 보스 단계에선 5번 지점 기준
@@ -558,15 +565,19 @@ function doMerge(a, b, isAuto) {
   const why = mergeBlock(a, b);
   if (why) return toast(why);
   let g = mergeResult(a.grade, b.grade);
-  units = units.filter(u => u !== a && u !== b);
+  const dup = CONFIG.merge.dup > 0 && rnd('dup') < dupChance();   // 복제: b가 남음 (복제 카드 없으면 굴리지 않아 다른 운에 영향 없음)
+  units = units.filter(u => u !== a && (dup || u !== b));
   const capped = g === LEGEND && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit;
   if (capped) g = LEGEND - 1;   // 전설은 정해진 수까지만: 넘치면 특급
-  units.push(makeUnit(g, a.x, a.y));   // 합성 결과는 그 자리에 등장
+  const res = makeUnit(g, a.x, a.y);   // 합성 결과는 그 자리에 등장
+  res.cost = a.cost + (dup ? 0 : b.cost);   // 들어간 미네랄은 그대로 옮겨감(복제로 남은 b는 제 몫을 가짐) → 해고로 돈을 벌 수 없음
+  units.push(res);
   selected = selected.filter(id => id !== a.id && id !== b.id);
   const li = document.createElement('li'), log = $('log');
   const [lo, hi] = [a.grade, b.grade].sort((x, y) => x - y);
-  li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}`;
+  li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}${dup ? ` · 복제! ${gradeName(b.grade)} 1개 남음` : ''}`;
   if (capped) li.style.color = '#ff9800';
+  else if (dup) li.style.color = '#80deea';
   log.prepend(li);
   while (log.children.length > 100) log.lastChild.remove();
   renderList();
@@ -575,7 +586,8 @@ function doMerge(a, b, isAuto) {
 // 합성 미리보기: 2마리 선택 시 가능한 결과와 확률
 function renderMergePreview() {
   const el = $('mergePreview'), pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
-  if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%`; return; }
+  const dupText = dupChance() > 0 ? ` · 복제 ${Math.round(dupChance() * 100)}%` : '';
+  if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%${dupText}`; return; }
   const [a, b] = pair;
   const why = mergeBlock(a, b);
   if (why) { el.innerHTML = `<span class="low">${why}</span>`; return; }
@@ -584,11 +596,11 @@ function renderMergePreview() {
     const g = o.g === LEGEND && otherLegend ? LEGEND - 1 : o.g;   // 전설 보유 중이면 특급
     return `${gradeName(g)}${g !== o.g ? '(전설 보유)' : ''} ${Math.round(o.p * 100)}%`;
   });
-  el.textContent = `→ ${parts.join(' / ')}`;
+  el.textContent = `→ ${parts.join(' / ')}${dupText}`;
 }
 
 // 해고: 선택한 유닛을 내보내고 미네랄 일부 환급 (짝 없는 유닛이 인구를 막지 않게). 고등급이 섞이면 한 번 더 눌러야 실행
-const refundOf = u => CONFIG.citizenCost * 2 ** (u.grade - 1) * CONFIG.refundRate;
+const refundOf = u => u.cost * CONFIG.refundRate;
 let fireArmedAt = -Infinity;
 function fireSelected() {
   const picked = units.filter(u => selected.includes(u.id));
@@ -731,7 +743,7 @@ function startRun(seed, cond, level) {
   saveJson(PENDING_KEY, level);
   events = r.events;
   cardRng = rngFor(seed, 'cards');
-  rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
+  rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos', 'dup'].map(t => [t, rngFor(seed, t)]));
   for (const c of [cond, ...cons]) c.apply(G);
   buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 조건·제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);
