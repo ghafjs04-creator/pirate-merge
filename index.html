@@ -56,6 +56,7 @@ const CONFIG = {
     ],
   },
   // 등급별 기본 능력치 (위에서부터 순위 1 = 9급)
+  // 4급(820/80)부터 위로는 체력·공격 등급당 ×2: 같은 등급 두 마리보다 합성 결과(+1)가 늘 강하게. 예전 약 ×1.7이면 후반 합성이 손해·본전이었음
   //  체력,  공격력, 초당공격, 사거리(px), 이동속도(px/초)
   stats: [
     [   50,     5,  1.00,      90,      40 ],
@@ -64,11 +65,11 @@ const CONFIG = {
     [  280,    28,  1.15,     105,      46 ],
     [  480,    48,  1.20,     110,      48 ],
     [  820,    80,  1.25,     115,      50 ],
-    [ 1400,   135,  1.30,     120,      52 ],
-    [ 2400,   230,  1.35,     125,      54 ],
-    [ 4100,   390,  1.40,     130,      56 ],
-    [ 7000,   660,  1.50,     140,      60 ],
-    [12000,  1100,  1.60,     150,      62 ],
+    [ 1640,   160,  1.30,     120,      52 ],
+    [ 3280,   320,  1.35,     125,      54 ],
+    [ 6560,   640,  1.40,     130,      56 ],
+    [13120,  1280,  1.50,     140,      60 ],
+    [26240,  2560,  1.60,     150,      62 ],
   ],
   // 근거리/원거리 보정 배율 (기본 능력치에 곱함)
   roles: {
@@ -93,10 +94,10 @@ const CONFIG = {
     { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 1,   boss: { hp:  1125, atk:   31, reward:   60 } },
     { pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 2.5, boss: { hp:  4800, atk:  112, reward:  150 } },
     { pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
-    { pos: [ 430,  150], buildingHp: 20000, enemyMul: 15,   boss: { hp: 26000, atk:  450, reward: 1000 } },
-    { pos: [1140,  510], buildingHp: 55000, enemyMul: 35,   boss: { hp: 70000, atk: 1100, reward: 2500 } },
+    { pos: [ 430,  150], buildingHp: 40000, enemyMul: 30,   rewardMul: 15, boss: { hp: 52000, atk:  900, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 적·보스 ×2 (처치 보상은 그대로)
+    { pos: [1140,  510], buildingHp: 110000, enemyMul: 70,  rewardMul: 35, boss: { hp: 140000, atk: 2200, reward: 2500 } },
   ],
-  finalBoss: { pos: [1040, 50], hp: 200000, atk: 2500, reward: 0 },
+  finalBoss: { pos: [1040, 50], hp: 400000, atk: 5000, reward: 0 },
   finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, nullify: [] },  // nullify: 무효가 된 보스 특성 이름 (대비형 시작 조건이 채움)
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
@@ -167,12 +168,12 @@ const CONFIG = {
   constraints: [
     { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
     { name: '좁은 땅',     desc: '인구 최대 -5', mult: 0.15, apply: g => { g.cfg.supply.max -= 5; g.cfg.supply.base = Math.min(g.cfg.supply.base, g.cfg.supply.max); } },
-    { name: '사나운 적',   desc: '적·보스 공격력 +20%', mult: 0.2, apply: g => {
-        g.cfg.enemy.atk *= 1.2; g.cfg.stages.forEach(s => { s.boss.atk *= 1.2; }); g.cfg.finalBoss.atk *= 1.2; } },
+    { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
+        g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
     { name: '가난',       desc: '미네랄 증가 ×0.75', mult: 0.2, apply: g => { g.cfg.mineralPerSec *= 0.75; } },
     { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
-    { name: '단단한 적',   desc: '적·보스·건물 체력 +30%', mult: 0.25, apply: g => {
-        g.cfg.enemy.hp *= 1.3; g.cfg.stages.forEach(s => { s.boss.hp *= 1.3; s.buildingHp = Math.round(s.buildingHp * 1.3); }); g.cfg.finalBoss.hp *= 1.3; } },
+    { name: '단단한 적',   desc: '적·보스·건물 체력 +50%', mult: 0.25, apply: g => {
+        g.cfg.enemy.hp *= 1.5; g.cfg.stages.forEach(s => { s.boss.hp *= 1.5; s.buildingHp = Math.round(s.buildingHp * 1.5); }); g.cfg.finalBoss.hp *= 1.5; } },
     // 후반 버티기를 벌줌: 보스 강화는 시간만 늘리고 전체 강화는 중반 붕괴를 늘려서, 4번 지점부터의 강화 속도를 올림 (봇 측정 풀제약 50% → 25%, 패배 전부 4~5번)
     { name: '끝없는 증원', desc: '4번 지점부터 적 강화가 ×3 이후에도 분당 +15%', mult: 0.25, apply: g => { g.cfg.enemy.lateGrowth = { fromStage: 3, perMin: 0.15 }; } },
   ],
