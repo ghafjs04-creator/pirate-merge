@@ -27,8 +27,6 @@ const CONFIG = {
     // 결과 순위 = ceil(두 순위의 평균) + α (최대 maxGrade). α는 +1 또는 +2
     plus2: 0.2,           // α = +2 확률 (나머지 80%는 +1). +1이 기본 템포, +2는 행운. 불운 보정 없음
     maxPlus2: 0.9,        // 카드·조건으로 올려도 +2 확률은 여기까지
-    dup: 0,               // 복제: 합성할 때 이 확률로 재료 하나가 남음 (복제 카드로 올라감)
-    maxDup: 0.4,          // 복제 확률 상한. 0.4면 특급 하나에 시민 약 69명(복제 없으면 512명, +2 운 제외)
     baseOnly: true,       // 두 유닛이 모두 본진 회복 구역(battle.regen.radius) 안에 있을 때만 합성. "나가서 벌고, 돌아와 합성"
   },
   autoMerge: { on: false, upTo: 3 },
@@ -85,7 +83,6 @@ const CONFIG = {
     growthSoftCap: 3,     // 강화 배율이 이 값에 닿으면 (10분) 그 뒤로는 growthAfterCap으로 느리게 오름. 무한 강화로 버티던 판이 말라 죽던 문제
     growthAfterCap: 0.05, // 소프트 상한 뒤 1분마다 +5%
     reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
-    bounty: 0,            // 현상금 카드 장수. 보상 × (1 + bounty), 곱이 아니라 합으로 쌓임
     fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
     finalAfterCap: 0.1,   // 최종 단계에서는 ×3 이후에도 분당 +10% (못 잡는 최종 보스 앞에서 판이 끝없이 늘어지지 않게)
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
@@ -96,10 +93,10 @@ const CONFIG = {
     { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 1,   boss: { hp:  1125, atk:   31, reward:   60 } },
     { pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 2.5, boss: { hp:  4800, atk:  112, reward:  150 } },
     { pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
-    { pos: [ 430,  150], buildingHp: 40000, enemyMul: 30,   rewardMul: 15, boss: { hp: 52000, atk:  900, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 적·보스 ×2 (처치 보상은 그대로)
-    { pos: [1140,  510], buildingHp: 110000, enemyMul: 70,  rewardMul: 35, boss: { hp: 140000, atk: 2200, reward: 2500 } },
+    { pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
-  finalBoss: { pos: [1040, 50], hp: 400000, atk: 5000, reward: 0 },
+  finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
   finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, nullify: [] },  // nullify: 무효가 된 보스 특성 이름 (대비형 시작 조건이 채움)
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
@@ -186,13 +183,9 @@ const CONFIG = {
     { name: '비행 편대',     desc: '비행 공격·방어 +1', apply: g => { g.up('air', 'atk'); g.up('air', 'def'); } },
     { name: '사이오닉 각성', desc: '사이오닉 공격 +2', apply: g => g.up('psionic', 'atk', 2) },
     { name: '전군 정비',     desc: '모든 그룹 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
-    { name: '복제',          desc: '합성할 때 20% 확률로 재료 하나가 남음 (중복 가능, 최대 40%)', apply: g => { g.cfg.merge.dup += 0.2; } },
-    { name: '행운의 합성',   desc: '합성 +2 확률 +20%p (중복 가능, 최대 90%)', apply: g => { g.cfg.merge.plus2 += 0.20; } },
     { name: '광산 확장',     desc: '미네랄 증가 ×1.5', apply: g => { g.cfg.mineralPerSec *= 1.5; } },
-    { name: '현상금',        desc: '일반 적 처치 보상 +100% (중복 시 합산)', apply: g => { g.cfg.enemy.bounty += 1; } },
     { name: '보스 사냥꾼',   desc: '보스 처치 보상 ×2', apply: g => {
         g.cfg.stages.forEach(s => { s.boss.reward *= 2; }); g.cfg.finalBoss.reward *= 2; g.enemies.forEach(e => { if (e.boss) e.reward *= 2; }); } },
-    { name: '징병 할인',     desc: '시민 뽑기 비용 ×0.7', apply: g => { g.cfg.citizenCost = Math.max(1, Math.round(g.cfg.citizenCost * 0.7)); } },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     { name: '응급 키트',     desc: '포션 재사용 대기 ×0.5', apply: g => { g.cfg.potion.cooldown *= 0.5; } },
     { name: '약초 재배',     desc: '포션 기본 가격 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; } },
@@ -472,7 +465,6 @@ const gradeName = g => CONFIG.grades[g - 1].name;
 const LEGEND = CONFIG.maxGrade;
 
 const plus2Chance = () => Math.min(CONFIG.merge.maxPlus2, CONFIG.merge.plus2);
-const dupChance = () => Math.min(CONFIG.merge.maxDup, CONFIG.merge.dup);
 function mergeOutcomes(a, b) {   // 가능한 결과와 확률 (미리보기와 실제 합성이 같이 씀)
   const base = Math.ceil((a + b) / 2), p2 = plus2Chance(), max = CONFIG.maxGrade;
   const out = [ { g: Math.min(max, base + 1), p: 1 - p2 }, { g: Math.min(max, base + 2), p: p2 } ];
@@ -503,7 +495,7 @@ function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5
   const e = CONFIG.enemy, k = enemyMul();
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return;   // 필드 상한
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
-                 reward: e.reward * (1 + e.bounty) * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+                 reward: e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
 }
 const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
 function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 본진 구역이면 regen.perSec, 밖이면 보상 배율에 따른 계단
@@ -565,19 +557,17 @@ function doMerge(a, b, isAuto) {
   const why = mergeBlock(a, b);
   if (why) return toast(why);
   let g = mergeResult(a.grade, b.grade);
-  const dup = CONFIG.merge.dup > 0 && rnd('dup') < dupChance();   // 복제: b가 남음 (복제 카드 없으면 굴리지 않아 다른 운에 영향 없음)
-  units = units.filter(u => u !== a && (dup || u !== b));
+  units = units.filter(u => u !== a && u !== b);
   const capped = g === LEGEND && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit;
   if (capped) g = LEGEND - 1;   // 전설은 정해진 수까지만: 넘치면 특급
   const res = makeUnit(g, a.x, a.y);   // 합성 결과는 그 자리에 등장
-  res.cost = a.cost + (dup ? 0 : b.cost);   // 들어간 미네랄은 그대로 옮겨감(복제로 남은 b는 제 몫을 가짐) → 해고로 돈을 벌 수 없음
+  res.cost = a.cost + b.cost;   // 들어간 미네랄은 그대로 옮겨감 → +2 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 없음
   units.push(res);
   selected = selected.filter(id => id !== a.id && id !== b.id);
   const li = document.createElement('li'), log = $('log');
   const [lo, hi] = [a.grade, b.grade].sort((x, y) => x - y);
-  li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}${dup ? ` · 복제! ${gradeName(b.grade)} 1개 남음` : ''}`;
+  li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}`;
   if (capped) li.style.color = '#ff9800';
-  else if (dup) li.style.color = '#80deea';
   log.prepend(li);
   while (log.children.length > 100) log.lastChild.remove();
   renderList();
@@ -586,8 +576,7 @@ function doMerge(a, b, isAuto) {
 // 합성 미리보기: 2마리 선택 시 가능한 결과와 확률
 function renderMergePreview() {
   const el = $('mergePreview'), pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
-  const dupText = dupChance() > 0 ? ` · 복제 ${Math.round(dupChance() * 100)}%` : '';
-  if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%${dupText}`; return; }
+  if (pair.length !== 2) { el.textContent = `합성 +2 확률 ${Math.round(plus2Chance() * 100)}%`; return; }
   const [a, b] = pair;
   const why = mergeBlock(a, b);
   if (why) { el.innerHTML = `<span class="low">${why}</span>`; return; }
@@ -596,7 +585,7 @@ function renderMergePreview() {
     const g = o.g === LEGEND && otherLegend ? LEGEND - 1 : o.g;   // 전설 보유 중이면 특급
     return `${gradeName(g)}${g !== o.g ? '(전설 보유)' : ''} ${Math.round(o.p * 100)}%`;
   });
-  el.textContent = `→ ${parts.join(' / ')}${dupText}`;
+  el.textContent = `→ ${parts.join(' / ')}`;
 }
 
 // 해고: 선택한 유닛을 내보내고 미네랄 일부 환급 (짝 없는 유닛이 인구를 막지 않게). 고등급이 섞이면 한 번 더 눌러야 실행
@@ -743,7 +732,7 @@ function startRun(seed, cond, level) {
   saveJson(PENDING_KEY, level);
   events = r.events;
   cardRng = rngFor(seed, 'cards');
-  rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos', 'dup'].map(t => [t, rngFor(seed, t)]));
+  rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
   for (const c of [cond, ...cons]) c.apply(G);
   buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 조건·제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);

@@ -17,7 +17,7 @@
 
 window.BOT = `
 renderList = () => {}; renderRun = () => {}; toast = () => {};
-var CARD_PRI = ['행운의 합성', '광산 확장', '현상금', '전군 정비', '군자금', '보병 훈련', '사이오닉 각성', '비행 편대', '징병 할인', '보스 사냥꾼'];
+var CARD_PRI = ['광산 확장', '전군 정비', '군자금', '보병 훈련', '사이오닉 각성', '비행 편대', '보스 사냥꾼'];
 var eff = u => ({ d: u.atk * u.aps * upMul(u, 'atk') * (u.grade === LEGEND ? 1 + legendVal('atk') : 1), h: u.hp * upMul(u, 'def'), hm: u.maxHp * upMul(u, 'def') });
 var power = useMax => { let d = 0, h = 0; for (const u of units) { const e = eff(u); d += e.d; h += useMax ? e.hm : e.h; } return d * h; };
 var K = 2.5;
