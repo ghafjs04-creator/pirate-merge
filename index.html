@@ -183,14 +183,13 @@ const CONFIG = {
     { name: '보스 사냥꾼',   desc: '보스 처치 보상 ×2', apply: g => {
         g.cfg.stages.forEach(s => { s.boss.reward *= 2; }); g.cfg.finalBoss.reward *= 2; g.enemies.forEach(e => { if (e.boss) e.reward *= 2; }); } },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
-    { name: '응급 키트',     desc: '포션 재사용 대기 ×0.5', apply: g => { g.cfg.potion.cooldown *= 0.5; } },
-    { name: '약초 재배',     desc: '포션 기본 가격 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; } },
-    { name: '막사 증축',     desc: '기본 인구 +5, 인구 최대 +10', apply: g => { g.cfg.supply.base += 5; g.cfg.supply.max += 10; } },
+    // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
+    { name: '약초 재배',     desc: '포션 기본 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
+    { name: '막사 증축',     desc: '기본 인구 +5, 인구 최대 +10, 인구 확장 가격 ×0.5', apply: g => { g.cfg.supply.base += 5; g.cfg.supply.max += 10; g.cfg.supply.baseCost *= 0.5; } },
     { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
         g.cfg.battle.regen.perSec *= 2; } },
-    { name: '성벽 보강',     desc: '기지 최대 체력 +1000, 완전 회복', apply: g => { g.base.maxHp += 1000; g.base.hp = g.base.maxHp; } },
   ],
   // 보스 특성: 보스마다 1개, 시드로 정해지고 판 시작부터 공개. hp/atk/speed/aps = 배율, range = 사거리,
   // regen = 초당 최대체력 비율 회복, thorns = 받은 피해 중 공격자에게 되돌리는 비율, armor = 피해 감소 비율, summon = 몇 초마다 졸개 소환
