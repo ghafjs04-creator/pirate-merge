@@ -14,6 +14,7 @@
 // - 안정형 시작 조건, 자동 합성(같은 등급, 1급 이하), 미네랄 생기면 즉시 시민 뽑기, 인구 차면 확장, 싼 업그레이드 구매
 // - 예상 전투력(공격 합 × 체력 합)이 목표의 K배면 전군 공격, 체력 35% 미만이면 후퇴, 공격 중 55% 미만이면 포션
 // - 5번 건물은 최종 보스를 이길 힘이 될 때 부숨
+// - 지점의 적을 다 잡았고 미네랄이 거의 없으면 모자라도 보스에 도전 (원작 방식 경제)
 // - 안 하는 것: 해고, 이벤트, 부대 분할, 전진 사냥, 고급 뽑기, 전설 상점, 보스 특성 대비(가시·저격·신속은 계산에 없음)
 
 window.BOT = `
@@ -54,17 +55,18 @@ function botRun(maxSecs) {
     if (acc < 0.5) continue; acc = 0;
     const maxP = power(true), curP = power(false), tgt = target();
     const hpFrac = units.length ? units.reduce((a, u) => a + u.hp, 0) / units.reduce((a, u) => a + u.maxHp, 0) : 1;
+    const drained = stage < FINAL && spawned >= curStage().count && !enemies.some(e => !e.boss);   // 이 지점의 적을 다 잡음 (더 벌 수 없음)
     if (mode === 'attack') {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
-    } else if (maxP >= tgt && hpFrac > 0.85) setMode('attack');
+    } else if ((maxP >= tgt || (drained && mineral < 10)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) setMode('attack');   // 더 벌 수 없으면 모자라도 도전
     else IDLE(maxP, tgt, hpFrac);
     while (buyCitizen()) {}
     if (!canSpawn() && popCap() < CONFIG.supply.max && mineral >= supplyCost()) { mineral -= supplyCost(); supplyBuys++; }
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
     let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k]; if (lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) < best.c)) best = { g, k, c: upCost(lv) }; }
-    if (best && mineral >= best.c && best.c <= 0.08 * value) { mineral -= best.c; levels[best.g][best.k]++; }
+    if (best && mineral >= best.c && (best.c <= 0.08 * value || drained)) { mineral -= best.c; levels[best.g][best.k]++; }
   }
   return { t: +(playTime / 60).toFixed(1), state, stage, finalMin: FT === null ? null : +((playTime - FT) / 60).toFixed(1), trait: run.traits[FINAL].name };
 }`;
@@ -81,7 +83,11 @@ window.game = async (seed, cons, post = '', cond = null) => {
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:400px;height:400px;left:-9999px'; f.srcdoc = await pageHtml();
   const loaded = new Promise(r => f.onload = r); document.body.appendChild(f); await loaded;
   const w = f.contentWindow; w.eval(BOT); w.eval(`botStart(${JSON.stringify(seed)}, ${cons}, ${JSON.stringify(cond)}); ${post}`);
-  let r; for (let i = 0; i < 12; i++) { r = w.eval('botRun(600)'); if (r.state !== 'play') break; }
+  // 5분마다 확인: 적을 다 잡은 뒤 지점·미네랄·유닛 수가 그대로면 '막힘'(사람이면 재시작 = 패배)으로 끝냄
+  let r, prev = null;
+  for (let i = 0; i < 24; i++) { r = w.eval('botRun(300)'); if (r.state !== 'play') break;
+    const key = w.eval(`(stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss))) ? stage + ':' + Math.round(mineral / 50) + ':' + units.length : null`);
+    if (key && key === prev) break; prev = key; }
   f.remove(); return r;
 };
 
@@ -89,6 +95,6 @@ window.game = async (seed, cons, post = '', cond = null) => {
 window.measure = async (n, cons, post = '', cond = null) => {
   const rows = []; for (let i = 0; i < n; i++) rows.push(await game('S' + i, cons, post, cond));
   const c = rows.filter(r => r.state === 'clear').map(r => r.t).sort((a, b) => a - b);
-  const loss = {}; rows.filter(r => r.state !== 'clear').forEach(r => { const k = r.state === 'play' ? '시간초과' : (r.stage === 5 ? '최종' : (r.stage + 1) + '번'); loss[k] = (loss[k] || 0) + 1; });
+  const loss = {}; rows.filter(r => r.state !== 'clear').forEach(r => { const k = r.state === 'play' ? '막힘' : (r.stage === 5 ? '최종' : (r.stage + 1) + '번'); loss[k] = (loss[k] || 0) + 1; });
   return { 클리어: `${c.length}/${n}`, 시간중앙값: c.length ? c[Math.floor(c.length / 2)] : '-', 패배: loss, rows };
 };

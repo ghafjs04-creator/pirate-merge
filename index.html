@@ -7,9 +7,8 @@
 <script>
 // ===== 설정: 여기 숫자만 고치면 됩니다 =====
 const CONFIG = {
-  startMineral: 60,       // 시작 미네랄. 30이면 첫 1분 반에 부대가 너무 작아 무너지는 판이 많았음 (풀제약 3분 생존 9/20 → 60이면 18~19/20)
-  // 수입: 자동 수입은 여기, 일반 적 처치 보상은 enemy.reward, 보스 보상은 stages[].boss.reward / finalBoss.reward, 이벤트 보상은 eventPool.rewards
-  mineralPerSec: 0.8,     // 초당 자동 수입 (이전 2의 40%)
+  startMineral: 180,      // 시작 미네랄. 자동 수입을 없앤 대신 1번 지점에서 받던 자동 수입(봇 기준 약 110~140)을 시작에 몰아 줌
+  // 수입은 처치에서만 (자동 수입 없음, 원작 방식): 일반 적 처치 보상은 enemy.reward × 지점 rewardMul × 위치 배율, 보스 보상은 stages[].boss.reward, 이벤트 보상은 eventPool.rewards
   incomeStats: { key: 'F2', window: 60 },   // 개발용 수입 통계: 켜고 끄는 키, 집계 기간(초)
   citizenCost: 10,        // 시민(9급) 뽑기 비용
   citizenElite: 0,        // 시민 뽑기가 8급으로 나올 확률 (정예 징병 카드로 올라감)
@@ -76,28 +75,24 @@ const CONFIG = {
     melee:  { label: '근거리', hp: 1.4, atk: 1.0, range: 0.2 },
     ranged: { label: '원거리', hp: 0.7, atk: 0.9, range: 1.0 },
   },
-  enemy: {                // 일반 적 기본값 (지점의 enemyMul을 곱함)
+  enemy: {                // 일반 적 기본값 (지점의 enemyMul을 곱함). 시간이 지나도 세지지 않음: 지점마다 나오는 수(stages[].count)가 정해져 있어 기다려도 얻는 게 없음
     spawnEvery: 2.5,      // 몇 초마다 1마리
     hp: 45, atk: 4, aps: 0.8, range: 18, speed: 32,
-    growthPerMin: 0.2,    // 지점이 활성화된 뒤 1분마다 체력/공격력 +20%
-    growthSoftCap: 3,     // 강화 배율이 이 값에 닿으면 (10분) 그 뒤로는 growthAfterCap으로 느리게 오름. 무한 강화로 버티던 판이 말라 죽던 문제
-    growthAfterCap: 0.05, // 소프트 상한 뒤 1분마다 +5%
     reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
     fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
-    finalAfterCap: 0.1,   // 최종 단계에서는 ×3 이후에도 분당 +10% (못 잡는 최종 보스 앞에서 판이 끝없이 늘어지지 않게)
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
   // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림
+  // count: 그 지점에서 나오는 일반 적 총수(원작 방식). 1·2번 보상(rewardMul 2·4)은 자동 수입이 하던 몫을 메우려고 올림. 다 나오면 더 안 나오고, 최종 보스 단계에는 일반 적이 없음. 막힌 판은 플레이어가 재시작(패배 처리)
   stages: [
-    { pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 1,   boss: { hp:  1125, atk:   31, reward:   60 } },
-    { pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 2.5, boss: { hp:  4800, atk:  112, reward:  150 } },
-    { pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
-    { pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
+    { count: 150, pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
+    { count: 140, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
+    { count: 110, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
+    { count: 110, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { count: 300, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
-  finalKeepsGrowth: true,   // 최종 단계 적이 5번 지점의 시간 강화를 이어받음 (끄면 ×1부터 다시: 5번 건물만 부수면 강화가 초기화되는 꼼수)
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, nullify: [] },  // nullify: 무효가 된 보스 특성 이름 (대비형 시작 조건이 채움)
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
@@ -140,11 +135,11 @@ const CONFIG = {
     { type: 'safe', name: '넉넉한 막사', desc: '기본 인구 +3', apply: g => { g.cfg.supply.base += 3; } },
     { type: 'gamble', name: '배수의 진', desc: '기지 체력 ×0.3, 모든 그룹 공격 +3', apply: g => {
         g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.3); Object.keys(g.cfg.groups).forEach(k => g.up(k, 'atk', 3)); } },
-    { type: 'gamble', name: '일확천금',  desc: '시작 미네랄 +600, 미네랄 증가 ×0.5', apply: g => { g.mineral(600); g.cfg.mineralPerSec *= 0.5; } },
+    { type: 'gamble', name: '일확천금',  desc: '시작 미네랄 +600, 처치 보상 ×0.6', apply: g => { g.mineral(600); g.cfg.enemy.reward *= 0.6; } },
     { type: 'gamble', name: '소수 정예', desc: '인구 최대 25로 고정, 모든 그룹 공격·방어 +2', apply: g => {
         g.cfg.supply.max = 25; g.cfg.supply.base = Math.min(g.cfg.supply.base, 25);
         Object.keys(g.cfg.groups).forEach(k => { g.up(k, 'atk', 2); g.up(k, 'def', 2); }); } },
-    { type: 'balanced', name: '부유한 시작', desc: '시작 미네랄 +150, 미네랄 증가 ×0.8', apply: g => { g.mineral(150); g.cfg.mineralPerSec *= 0.8; } },
+    { type: 'balanced', name: '부유한 시작', desc: '시작 미네랄 +150, 처치 보상 ×0.9', apply: g => { g.mineral(150); g.cfg.enemy.reward *= 0.9; } },
     { type: 'balanced', name: '강행군',     desc: '적이 더 자주 나옴(간격 ×0.8), 처치 보상 ×1.5', apply: g => { g.cfg.enemy.spawnEvery *= 0.8; g.cfg.enemy.reward *= 1.5; } },
     { type: 'balanced', name: '좁은 막사',   desc: '기본 인구 -5, 인구 확장 가격 ×0.6', apply: g => { g.cfg.supply.base -= 5; g.cfg.supply.baseCost *= 0.6; } },
     { type: 'balanced', name: '정예 출신',   desc: '8급 유닛 4마리로 시작, 시작 미네랄 0', apply: g => { for (let i = 0; i < 4; i++) g.unit(2); g.mineral(-g.cfg.startMineral); } },   // 예전 '8급 2마리, 시민 +5'는 7단계 0/60(시민 값 +50%가 너무 큼)
@@ -166,12 +161,12 @@ const CONFIG = {
     { name: '좁은 땅',     desc: '인구 최대 -5', mult: 0.15, apply: g => { g.cfg.supply.max -= 5; g.cfg.supply.base = Math.min(g.cfg.supply.base, g.cfg.supply.max); } },
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
-    { name: '가난',       desc: '미네랄 증가 ×0.75', mult: 0.2, apply: g => { g.cfg.mineralPerSec *= 0.75; } },
+    { name: '가난',       desc: '처치 보상 ×0.8', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.8; } },
     { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
     { name: '단단한 적',   desc: '적·보스·건물 체력 +50%', mult: 0.25, apply: g => {
         g.cfg.enemy.hp *= 1.5; g.cfg.stages.forEach(s => { s.boss.hp *= 1.5; s.buildingHp = Math.round(s.buildingHp * 1.5); }); g.cfg.finalBoss.hp *= 1.5; } },
-    // 후반 버티기를 벌줌: 보스 강화는 시간만 늘리고 전체 강화는 중반 붕괴를 늘려서, 4번 지점부터의 강화 속도를 올림 (봇 측정 풀제약 50% → 25%, 패배 전부 4~5번)
-    { name: '끝없는 증원', desc: '4번 지점부터 적 강화가 ×3 이후에도 분당 +15%', mult: 0.25, apply: g => { g.cfg.enemy.lateGrowth = { fromStage: 3, perMin: 0.15 }; } },
+    // 예전 '끝없는 증원'(시간 강화 가속)은 시간 강화를 없애며 교체. 적 수가 정해진 뒤로는 기다려도 보스가 쉬워지지 않아 보스 강화가 실제 관문이 됨
+    { name: '버티는 보스', desc: '보스·최종 보스 체력 +40%', mult: 0.25, apply: g => { g.cfg.stages.forEach(s => { s.boss.hp *= 1.4; }); g.cfg.finalBoss.hp *= 1.4; } },
   ],
   // 보스 보상 카드: 보스를 잡으면 3장 중 1장 선택
   cards: [
@@ -180,7 +175,7 @@ const CONFIG = {
     { name: '비행 편대',     desc: '비행 공격·방어 +1', apply: g => { g.up('air', 'atk'); g.up('air', 'def'); } },
     { name: '사이오닉 각성', desc: '사이오닉 공격 +2', apply: g => g.up('psionic', 'atk', 2) },
     { name: '전군 정비',     desc: '모든 그룹 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
-    { name: '광산 확장',     desc: '미네랄 증가 ×1.5', apply: g => { g.cfg.mineralPerSec *= 1.5; } },
+    { name: '광산 확장',     desc: '처치 보상 +20%', apply: g => { g.cfg.enemy.reward *= 1.2; } },   // 자동 수입이 없어져 처치 보상으로. 예전 '현상금'(+100%)은 너무 세서 뺐음
     { name: '보스 사냥꾼',   desc: '보스 처치 보상 ×2', apply: g => {
         g.cfg.stages.forEach(s => { s.boss.reward *= 2; }); g.cfg.finalBoss.reward *= 2; g.enemies.forEach(e => { if (e.boss) e.reward *= 2; }); } },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
@@ -320,7 +315,7 @@ const CONFIG = {
     <label><input type="checkbox" id="autoOn"> 자동 합성</label>
     <label><select id="autoUpTo"></select> 이하</label>
     <button id="quit">재시작</button>
-    <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 적 강도 ×<b id="power">1.00</b></span>
+    <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 남은 적 <b id="power"></b></span>
   </header>
   <section id="fieldBox">
     <div class="fieldbar"><button id="dragMode"></button><span>오른쪽 아래 미니맵을 눌러 이동 · PC는 Shift+드래그로 박스 선택</span></div>
@@ -398,6 +393,7 @@ let selected = [];       // 선택한 유닛 id (최대 2)
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
 let frontLv = 0;   // 전선 모드 단계
 let sortie = 0, lastAutoSortie = 0;   // 전선 출전 기준: 0이면 자동, 아니면 그 순위 이상만 출전 / 마지막으로 표시한 자동 기준
+let spawned = 0, clearedNoted = false;   // 이번 지점에서 나온 일반 적 수 / 소탕 알림을 했는지
 let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTimer = 0, kills = 0, flashes = [], state = 'play';
 const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
 const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
@@ -484,18 +480,15 @@ function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
 }
 
 const curStage = () => STAGES[Math.min(stage, FINAL - 1)];   // 최종 보스 단계에선 5번 지점 기준
-function enemyMul() {   // 지점 배율 × 시간 강화 (소프트 상한)
-  const e = CONFIG.enemy, m = stageTime / 60, capMin = (e.growthSoftCap - 1) / e.growthPerMin;
-  let after = e.lateGrowth && stage >= e.lateGrowth.fromStage ? e.lateGrowth.perMin : e.growthAfterCap;   // 끝없는 증원 제약
-  if (stage === FINAL) after = Math.max(after, e.finalAfterCap);
-  const g = m <= capMin ? 1 + e.growthPerMin * m : e.growthSoftCap + after * (m - capMin);
-  return curStage().enemyMul * g;
+function enemyMul() {   // 지점 배율 (시간 강화 없음)
+  return curStage().enemyMul;
 }
-function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5번 지점 자리에서 계속 나옴
+function spawnEnemy([x, y] = curStage().pos, summoned = false) {   // 성공하면 true. 소환된 졸개는 보상 없음(소환사 보스로 무한히 벌 수 있어서)
   const e = CONFIG.enemy, k = enemyMul();
-  if (enemies.filter(a => !a.boss).length >= e.fieldCap) return;   // 필드 상한
+  if (enemies.filter(a => !a.boss).length >= e.fieldCap) return false;   // 필드 상한
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
-                 reward: e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+                 reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+  return true;
 }
 function autoSortie() {   // 자동 출전 기준: 체력이 지금 적 한 방의 sortieHitMul배 이상인 가장 낮은 순위
   const need = CONFIG.front.sortieHitMul * CONFIG.enemy.atk * enemyMul(), hpMul = Math.min(...Object.values(CONFIG.roles).map(r => r.hp));
@@ -783,8 +776,8 @@ function step(dt) {
   if (state !== 'play' || !$('shop').hidden) return;   // 카드 선택·상점이 열려 있으면 일시정지
   playTime += dt; stageTime += dt;
   potionCd = Math.max(0, potionCd - dt);
-  earn(CONFIG.mineralPerSec * dt, 'auto');
-  if ((spawnTimer -= dt) <= 0) { spawnEnemy(); spawnTimer = CONFIG.enemy.spawnEvery; }
+  if (stage < FINAL && spawned < curStage().count && (spawnTimer -= dt) <= 0 && spawnEnemy()) { spawned++; spawnTimer = CONFIG.enemy.spawnEvery; }
+  if (stage < FINAL && spawned >= curStage().count && !clearedNoted && !enemies.some(e => !e.boss)) { clearedNoted = true; toast('이 지점의 적을 모두 소탕했다. 이제 보스와 건물만 남았다'); }
   autoMerge();
 
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
@@ -831,7 +824,7 @@ function step(dt) {
     if (e.boss) {  // 보스는 자기 자리 근처에 온 아군만 상대
       if (e.regen && e.hp > 0 && playTime - (e.hitAt ?? -1e9) < CONFIG.boss.regenCombat) { const st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
         e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt); }
-      if (e.summon && (e.summonT -= dt) <= 0) { spawnEnemy([e.x, e.y]); e.summonT = e.summon; }
+      if (e.summon && (e.summonT -= dt) <= 0) { spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }
       const t = nearest(e, units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius));
       if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
     } else {
@@ -882,8 +875,7 @@ function step(dt) {
   }
   enemies = enemies.filter(e => e.hp > 0);
   if (active && active.hp <= 0) {     // 건물 파괴 → 다음 지점 (마지막이면 최종 보스 등장)
-    stage++; spawnTimer = CONFIG.enemy.spawnEvery;
-    if (!(stage === FINAL && CONFIG.finalKeepsGrowth)) stageTime = 0;
+    stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
     spawnBoss(stage);
     renderRun();
   }
@@ -1041,7 +1033,7 @@ function renderHud() {
   $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
-  $('power').textContent = enemyMul().toFixed(2);
+  $('power').textContent = stage < FINAL ? `${curStage().count - spawned + enemies.filter(e => !e.boss).length} / ${curStage().count}` : '-';   // 아직 안 나온 적 + 살아 있는 적
   if (!$('incomeStats').hidden) renderIncome();
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
@@ -1297,6 +1289,7 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
   console.assert(d > prev, 'stage not farther', i + 1);
   if (!i) console.assert(d - 30 > B.regen.radius + CONFIG.boss.guardRadius, 'stage 1 overlaps regen zone');
 });
+STAGES.forEach((s, i) => console.assert(s.count > 0, 'stage enemy count', i + 1));
 console.assert(CONFIG.supply.base <= CONFIG.supply.max && CONFIG.supply.step > 0, 'supply config');
 // 시작 화면: 시드 → 시작 조건 카드 4장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
