@@ -24,7 +24,7 @@ var eff = u => ({ d: u.atk * u.aps * upMul(u, 'atk') * (u.grade === LEGEND ? 1 +
 var power = useMax => { let d = 0, h = 0; for (const u of units) { const e = eff(u); d += e.d; h += useMax ? e.hm : e.h; } return d * h; };
 var K = 2.5;
 var bossTerm = e => e ? (e.hp / (1 - e.armor) + e.maxHp * e.regen * 60) * e.atk * e.aps : 0;
-var finalTerm = () => { const t = CONFIG.boss.nullify.includes(run.traits[FINAL].name) ? {} : run.traits[FINAL], f = CONFIG.finalBoss, c = CONFIG.boss;
+var finalTerm = () => { const t = run.traits[FINAL], f = CONFIG.finalBoss, c = CONFIG.boss;
   return (f.hp * (t.hp || 1) / (1 - (t.armor || 0)) + f.hp * (t.hp || 1) * (t.regen || 0) * 60) * f.atk * (t.atk || 1) * c.aps * (t.aps || 1); };
 function target() {
   const boss = enemies.find(e => e.boss && e.stage === Math.min(stage, FINAL)), b = buildings[stage];
@@ -55,7 +55,7 @@ function botRun(maxSecs) {
     if (acc < 0.5) continue; acc = 0;
     const maxP = power(true), curP = power(false), tgt = target();
     const hpFrac = units.length ? units.reduce((a, u) => a + u.hp, 0) / units.reduce((a, u) => a + u.maxHp, 0) : 1;
-    const drained = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss));   // 이 지점의 적을 다 잡음 (더 벌 수 없음)
+    const drained = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned));   // 이 지점의 적을 다 잡음 (더 벌 수 없음)
     if (mode === 'attack') {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
@@ -86,7 +86,7 @@ window.game = async (seed, cons, post = '', cond = null) => {
   // 5분마다 확인: 적을 다 잡은 뒤 지점·미네랄·유닛 수가 그대로면 '막힘'(사람이면 재시작 = 패배)으로 끝냄
   let r, prev = null;
   for (let i = 0; i < 24; i++) { r = w.eval('botRun(300)'); if (r.state !== 'play') break;
-    const key = w.eval(`(stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss))) ? stage + ':' + Math.round(mineral / 50) + ':' + units.length : null`);
+    const key = w.eval(`(stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned))) ? stage + ':' + Math.round(mineral / 50) + ':' + units.length : null`);
     if (key && key === prev) break; prev = key; }
   f.remove(); return r;
 };

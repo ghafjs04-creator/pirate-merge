@@ -93,7 +93,7 @@ const CONFIG = {
     { count: 300, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
-  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, nullify: [] },  // nullify: 무효가 된 보스 특성 이름 (대비형 시작 조건이 채움)
+  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, summonCap: 6 },  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
   groups: {
@@ -126,7 +126,6 @@ const CONFIG = {
     safe:     { label: '안정형', color: '#81c784' },   // 작은 장점
     balanced: { label: '균형형', color: '#64b5f6' },   // 장점 + 단점
     gamble:   { label: '도박형', color: '#ff8a65' },   // 큰 단점 + 큰 장점
-    counter:  { label: '대비형', color: '#ce93d8' },   // 보스 특성 2개를 모든 보스에서 무효. 시작 화면에 이번 판 특성이 먼저 보여서, 판에 따라 가치가 달라짐
   },
   conditions: [
     { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
@@ -144,11 +143,6 @@ const CONFIG = {
     { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
     { type: 'balanced', name: '사나운 땅',   desc: '적 이동속도 ×1.3, 보스 처치 보상 ×1.5', apply: g => {
         g.cfg.enemy.speed *= 1.3; g.cfg.stages.forEach(s => { s.boss.reward = Math.round(s.boss.reward * 1.5); }); } },
-    // 대비형: 특성 2개씩 짝지어 8개 특성을 모두 덮음. 한 특성이 보스 6마리 중 하나라도 나올 확률 약 55%, 짝 둘 중 하나는 약 82%
-    { type: 'counter', name: '공성 병기', nullify: ['강철', '거대'], desc: '모든 보스의 [강철]·[거대] 특성 무효', apply: g => g.cfg.boss.nullify.push('강철', '거대') },
-    { type: 'counter', name: '정화 의식', nullify: ['재생', '가시'], desc: '모든 보스의 [재생]·[가시] 특성 무효', apply: g => g.cfg.boss.nullify.push('재생', '가시') },
-    { type: 'counter', name: '방패벽',   nullify: ['광폭', '신속'], desc: '모든 보스의 [광폭]·[신속] 특성 무효', apply: g => g.cfg.boss.nullify.push('광폭', '신속') },
-    { type: 'counter', name: '정찰대',   nullify: ['저격', '소환사'], desc: '모든 보스의 [저격]·[소환사] 특성 무효', apply: g => g.cfg.boss.nullify.push('저격', '소환사') },
   ],
   // 난이도 단계: 0단계는 제약 없음, k단계는 아래 목록의 앞에서 k개를 켬(위로 갈수록 쉬운 제약). mult = 점수 배율에 더해지는 값
   // 점수 = scoreBase × (1 + 켠 제약 mult 합). 클리어 시간은 점수에 안 들어감 (타임어택 없음, 경쟁은 난이도별 연승 기록)
@@ -481,7 +475,7 @@ function spawnEnemy([x, y] = curStage().pos, summoned = false) {   // 성공하�
   const e = CONFIG.enemy, k = enemyMul();
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return false;   // 필드 상한
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
-                 reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
+                 summoned, reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
   return true;
 }
 function autoSortie() {   // 자동 출전 기준: 체력이 지금 적 한 방의 sortieHitMul배 이상인 가장 낮은 순위
@@ -510,7 +504,7 @@ function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지
 function spawnBoss(i) { // i === FINAL 이면 최종 보스
   const s = i === FINAL ? CONFIG.finalBoss : STAGES[i].boss, [x, y] = i === FINAL ? CONFIG.finalBoss.pos : STAGES[i].pos, c = CONFIG.boss;
   const hx = i === FINAL ? x : Math.max(20, x - 30);  // 건물 옆에 서 있음
-  const t = CONFIG.boss.nullify.includes(run.traits[i].name) ? { name: run.traits[i].name + ' 무효' } : run.traits[i];   // 시드로 정해진 특성 (대비형 조건으로 무효면 효과 없음)
+  const t = run.traits[i];   // 시드로 정해진 특성
   enemies.push({ boss: true, final: i === FINAL, stage: i, trait: t, hp: s.hp * (t.hp || 1), maxHp: s.hp * (t.hp || 1), atk: s.atk * (t.atk || 1),
                  aps: c.aps * (t.aps || 1), range: t.range || c.range, speed: c.speed * (t.speed || 1), reward: s.reward,
                  armor: t.armor || 0, thorns: t.thorns || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
@@ -760,8 +754,7 @@ function renderRun() {
     + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
-    const off = CONFIG.boss.nullify.includes(t.name);
-    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b${off ? ' style="text-decoration:line-through"' : ''}>[${t.name}]</b> <small>${off ? '무효' : t.desc}</small></li>`;
+    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b>[${t.name}]</b> <small>${t.desc}</small></li>`;
   }).join('');
   $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
 }
@@ -771,7 +764,7 @@ function step(dt) {
   playTime += dt; stageTime += dt;
   potionCd = Math.max(0, potionCd - dt);
   if (stage < FINAL && spawned < curStage().count && (spawnTimer -= dt) <= 0 && spawnEnemy()) { spawned++; spawnTimer = CONFIG.enemy.spawnEvery; }
-  if (stage < FINAL && spawned >= curStage().count && !clearedNoted && !enemies.some(e => !e.boss)) { clearedNoted = true; toast('이 지점의 적을 모두 소탕했다. 이제 보스와 건물만 남았다'); }
+  if (stage < FINAL && spawned >= curStage().count && !clearedNoted && !enemies.some(e => !e.boss && !e.summoned)) { clearedNoted = true; toast('이 지점의 적을 모두 소탕했다. 이제 보스와 건물만 남았다'); }
   autoMerge();
 
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
@@ -818,7 +811,7 @@ function step(dt) {
     if (e.boss) {  // 보스는 자기 자리 근처에 온 아군만 상대
       if (e.regen && e.hp > 0 && playTime - (e.hitAt ?? -1e9) < CONFIG.boss.regenCombat) { const st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
         e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt); }
-      if (e.summon && (e.summonT -= dt) <= 0) { spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }
+      if (e.summon && (e.summonT -= dt) <= 0) { if (enemies.filter(a => a.summoned).length < CONFIG.boss.summonCap) spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }   // 졸개 동시 수 제한 (필드 상한을 채워 일반 적이 안 나오던 문제)
       const t = nearest(e, units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius));
       if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
     } else {
@@ -1027,7 +1020,7 @@ function renderHud() {
   $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
-  $('power').textContent = stage < FINAL ? `${curStage().count - spawned + enemies.filter(e => !e.boss).length} / ${curStage().count}` : '-';   // 아직 안 나온 적 + 살아 있는 적
+  $('power').textContent = stage < FINAL ? `${curStage().count - spawned + enemies.filter(e => !e.boss && !e.summoned).length} / ${curStage().count}` : '-';   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
@@ -1272,7 +1265,6 @@ for (const g of Object.keys(CONFIG.groups)) {
 CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u.group], 'unknown group', u.name)));
 console.assert(CONFIG.eventPool.names.length >= CONFIG.eventPool.count[1], 'eventPool: names fewer than max count');
 console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
-CONFIG.conditions.filter(c => c.nullify).forEach(c => c.nullify.forEach(n => console.assert(CONFIG.bossTraits.some(t => t.name === n), 'unknown trait in counter', c.name, n)));
 Object.keys(CONFIG.conditionTypes).forEach(t => console.assert(CONFIG.conditions.some(c => c.type === t), 'no start condition of type', t));
 console.assert(JSON.stringify(condOffer('TEST', 1).map(c => c.name)) === JSON.stringify(condOffer('TEST', 1).map(c => c.name)), 'condition offer not deterministic');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
@@ -1285,7 +1277,7 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
 });
 STAGES.forEach((s, i) => console.assert(s.count > 0, 'stage enemy count', i + 1));
 console.assert(CONFIG.supply.base <= CONFIG.supply.max && CONFIG.supply.step > 0, 'supply config');
-// 시작 화면: 시드 → 시작 조건 카드 4장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
+// 시작 화면: 시드 → 시작 조건 카드 3장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 const pre = { seed: '', rerolls: 0, chosen: null, level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
 for (let lv = 0; lv <= CONFIG.constraints.length; lv++) {
@@ -1302,9 +1294,7 @@ function renderStart() {
   box.innerHTML = '';
   for (const c of condOffer(pre.seed, pre.rerolls)) {
     const t = CONFIG.conditionTypes[c.type], b = document.createElement('button');
-    const hits = c.nullify ? traits.map((tr, i) => c.nullify.includes(tr.name) ? where(i) : null).filter(Boolean) : null;   // 대비형: 이번 판에 걸리는 보스
-    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`
-      + (hits ? `<small style="color:${hits.length ? '#e1b3ff' : 'var(--muted)'}">이번 판: ${hits.length ? hits.join(', ') + ' 보스' : '해당 보스 없음'}</small>` : '');
+    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`;
     if (c === pre.chosen) b.className = 'on';
     b.onclick = () => { pre.chosen = c; renderStart(); };
     box.appendChild(b);
