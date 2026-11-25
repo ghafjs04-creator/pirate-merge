@@ -316,6 +316,7 @@ const CONFIG = {
     <button id="front2" class="mode front" data-lv="2">전선</button>
     <label><input type="checkbox" id="autoOn"> 자동 합성</label>
     <label><select id="autoUpTo"></select> 이하</label>
+    <button id="quit">재시작</button>
     <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 적 강도 ×<b id="power">1.00</b></span>
   </header>
   <section id="fieldBox">
@@ -1204,6 +1205,18 @@ $('autoUpTo').value = auto.upTo;
 $('autoOn').onchange = e => { auto.on = e.target.checked; };
 $('autoUpTo').onchange = e => { auto.upTo = +e.target.value; };
 $('restart').onclick = () => location.reload();
+// 판 도중 재시작: 3초 안에 한 번 더 눌러야 실행(실수 방지). 끝내지 않고 나간 판과 같이 패배로 기록 → 연승을 지우는 꼼수가 안 됨
+let quitArmed = null;
+$('quit').onclick = () => {
+  if (state !== 'play' && state !== 'pick') return location.reload();
+  if (!quitArmed) {
+    $('quit').textContent = '정말? (패배 처리)';
+    quitArmed = setTimeout(() => { quitArmed = null; $('quit').textContent = '재시작'; }, 3000);
+    return;
+  }
+  recordResult(run.level, false);
+  location.reload();
+};
 $('shopClose').onclick = () => { $('shop').hidden = true; };
 
 let last = performance.now();
