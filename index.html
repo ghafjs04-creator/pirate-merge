@@ -785,11 +785,14 @@ function step(dt) {
   units.forEach((u, i) => {
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
+    const home = [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];   // 기지 주변 대기 자리
+    // 후퇴: 본진 회복 구역 밖이면 적을 무시하고 먼저 구역 안으로 (돌아오다 구역 끝의 적에 붙잡혀 회복을 못 받던 문제)
+    if (mode === 'hold' && Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius) return moveTo(u, ...home, dt);
     const t = nearest(u, targets);
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
     else if (mode === 'front') moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
-    else moveTo(u, BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16, dt); // 기지 주변 대기 자리
+    else moveTo(u, ...home, dt);
   });
   const prey = base.hp > 0 ? units.concat(base) : units;
   for (const e of enemies) {
