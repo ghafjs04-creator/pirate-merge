@@ -29,7 +29,8 @@ const CONFIG = {
     baseOnly: true,       // 두 유닛이 모두 본진 회복 구역(battle.regen.radius) 안에 있을 때만 합성. "나가서 벌고, 돌아와 합성"
   },
   autoMerge: { on: false, upTo: 3 },
-  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { below: 0.4, back: 0.9 } },   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
+  // sortieHitMul: 전선 출전 기준(자동). 체력(원거리 기준)이 지금 일반 적 한 방의 이 배수 이상인 가장 낮은 급부터 전선에 나가고, 그 아래는 기지를 지킴(곧장 전선에 나가 합성도 못 하고 한두 대에 죽던 문제). 플레이어가 'N급 이상'으로 직접 고정할 수도 있음
+  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { below: 0.4, back: 0.9 }, sortieHitMul: 6 },   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
@@ -315,6 +316,7 @@ const CONFIG = {
     <button id="front0" class="mode front" data-lv="0">전선</button>
     <button id="front1" class="mode front" data-lv="1">전선</button>
     <button id="front2" class="mode front" data-lv="2">전선</button>
+    <label>출전 <select id="sortie"></select></label>
     <label><input type="checkbox" id="autoOn"> 자동 합성</label>
     <label><select id="autoUpTo"></select> 이하</label>
     <button id="quit">재시작</button>
@@ -395,6 +397,7 @@ let enemies = [];        // 일반 적 + 보스
 let selected = [];       // 선택한 유닛 id (최대 2)
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
 let frontLv = 0;   // 전선 모드 단계
+let sortie = 0, lastAutoSortie = 0;   // 전선 출전 기준: 0이면 자동, 아니면 그 순위 이상만 출전 / 마지막으로 표시한 자동 기준
 let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTimer = 0, kills = 0, flashes = [], state = 'play';
 const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
 const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
@@ -494,6 +497,12 @@ function spawnEnemy([x, y] = curStage().pos) {   // 최종 보스 단계에도 5
   enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
                  reward: e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
 }
+function autoSortie() {   // 자동 출전 기준: 체력이 지금 적 한 방의 sortieHitMul배 이상인 가장 낮은 순위
+  const need = CONFIG.front.sortieHitMul * CONFIG.enemy.atk * enemyMul(), hpMul = Math.min(...Object.values(CONFIG.roles).map(r => r.hp));
+  for (let g = 1; g < LEGEND; g++) if (CONFIG.stats[g - 1][0] * hpMul >= need) return g;
+  return LEGEND;
+}
+const sortieMin = () => sortie || autoSortie();
 const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
 function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 본진 구역이면 regen.perSec, 밖이면 보상 배율에 따른 계단
   if (Math.hypot(p.x - BX, p.y - BY) < B.regen.radius) return B.regen.perSec;
@@ -783,14 +792,17 @@ function step(dt) {
   const targets = mode === 'attack' ? (active ? enemies.concat(active) : enemies)
                 : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && !inBossZone(e)) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
                 : enemies.filter(e => near(e, BX, BY));
+  const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
   units.forEach((u, i) => {
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
     const home = [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];   // 기지 주변 대기 자리
     // 후퇴: 본진 회복 구역 밖이면 적을 무시하고 먼저 구역 안으로 (돌아오다 구역 끝의 적에 붙잡혀 회복을 못 받던 문제)
     const outside = Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius;
-    if (mode === 'hold' && outside) return moveTo(u, ...home, dt);
-    if (mode === 'front') {   // 빈사 유닛 자동 빼기: 기지 대기 자리까지 들어간 뒤 제자리에서 사거리 안의 적만 쏨 (구역 경계에서 쫓아온 적과 싸우다 죽던 문제)
+    const stay = mode === 'hold' || u.grade < sm;   // 후퇴, 또는 전선 출전 기준 미만 → 기지 지킴
+    if (stay) delete u.retreat;
+    if (stay && outside) return moveTo(u, ...home, dt);
+    if (mode === 'front' && !stay) {   // 빈사 유닛 자동 빼기: 기지 대기 자리까지 들어간 뒤 제자리에서 사거리 안의 적만 쏨 (구역 경계에서 쫓아온 적과 싸우다 죽던 문제)
       const f = u.hp / u.maxHp, AR = CONFIG.front.autoRetreat;
       if (f < AR.below) u.retreat = true; else if (f >= AR.back) u.retreat = false;
       if (u.retreat) {
@@ -800,10 +812,10 @@ function step(dt) {
         return;
       }
     }
-    const t = nearest(u, targets);
+    const t = nearest(u, stay ? baseTargets : targets);
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
-    else if (mode === 'front') moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
+    else if (mode === 'front' && !stay) moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
     else moveTo(u, ...home, dt);
   });
   const TW = B.tower;   // 본진 수비탑
@@ -1008,6 +1020,8 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
 let lastMergeWhy = null;
 function renderHud() {
   renderListHp();
+  { const a = autoSortie(), o = $('sortie').options[0], txt = `자동 (${gradeName(a)} 이상)`;   // 자동 출전 기준 표시, 바뀌면 전선일 때 알림
+    if (o.textContent !== txt) { if (lastAutoSortie && mode === 'front' && !sortie && a !== lastAutoSortie) toast(a > lastAutoSortie ? `적이 강해져 이제 ${gradeName(a - 1)} 이하는 기지에 남아요` : `이제 ${gradeName(a)}부터 전선에 나가요`); o.textContent = txt; lastAutoSortie = a; } }
   document.querySelectorAll('button.front').forEach(b => { const p = frontPoint(+b.dataset.lv); b.textContent = `전선 ×${p.mul.toFixed(1)} · 회복 ${Math.round(regenAt(p) * 100)}%`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
   $('mineral').textContent = Math.floor(mineral);
@@ -1221,6 +1235,9 @@ $('attack').onclick = () => setMode('attack');
 $('hold').onclick = () => setMode('hold');
 document.querySelectorAll('button.front').forEach(b => { b.onclick = () => setMode('front', +b.dataset.lv); });
 
+$('sortie').add(new Option('자동', 0));
+for (let g = 1; g < LEGEND; g++) $('sortie').add(new Option(`${gradeName(g)} 이상`, g));
+$('sortie').onchange = e => { sortie = +e.target.value; };
 $('autoOn').checked = auto.on;
 // 자동 합성 기준: 9급 ~ 특급 (특급끼리는 전설이 됨)
 for (let g = 1; g < LEGEND; g++) $('autoUpTo').add(new Option(gradeName(g), g));
