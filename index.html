@@ -212,6 +212,7 @@ const CONFIG = {
     baseHp: 2000,         // 기지 체력
     guardRadius: 160,     // 대기 중일 때 기지에서 이 거리 안의 적만 공격
     regen: { radius: 160, perSec: 0.05 },
+    tower: { dmg: 12, aps: 1, range: 160 },   // 본진 수비탑: 기지가 살아 있으면 범위 안 일반 적(보스 제외)을 쏨. 잡으면 유닛이 잡은 것과 같은 보상(기지 앞 배율). 고정 공격력이라 초반 집중 점사를 덜어 주고 후반엔 존재감이 줄어듦. 원작의 '1인당 수비탑'(잡으면 내 돈)에서 가져옴, 막타를 뺏어 가는 '동맹 벙커'는 불쾌감 때문에 뺌
     fieldRegen: [ { below: 1.15, rate: 0.03 }, { below: 1.45, rate: 0.02 }, { below: 1.75, rate: 0.01 } ],   // 본진 구역 밖 회복: 그 자리의 처치 보상 배율(locMul)이 below 미만이면 초당 최대체력의 rate. 멀리 갈수록 보상은 오르고 회복은 줄어듦  // 본진 회복: 반경(px) 안에서 싸우는 중에도 초당 최대체력의 5%. 적 성장이 회복을 넘어설 때만 유닛이 죽음
     zoneWarn: { threshold: 0, smooth: 2, cooldown: 15 },
     vital: { minGrade: 9, topFrom: 3, below: 0.35, reset: 0.6 },   // 주요 유닛 = 순위 minGrade(1급) 이상 + 지금 가진 최고 등급(그 등급이 topFrom=7급 이상일 때): 체력바 크게·맨 위에 그림, below 아래로 떨어지면 빨간 테두리 + 알림 (reset 위로 회복하면 다시 알림 가능)  // 본진 열세 경고: 구역 안 유닛이 받는 피해가 회복 능력보다 크면 (smooth초 평균, 최대체력 합 대비), 경고는 cooldown초마다 최대 1번
@@ -794,6 +795,13 @@ function step(dt) {
     else if (mode === 'front') moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
     else moveTo(u, ...home, dt);
   });
+  const TW = B.tower;   // 본진 수비탑
+  base.cd = Math.max(0, (base.cd || 0) - dt);
+  if (base.hp > 0 && base.cd <= 0) {
+    const t = nearest(base, enemies.filter(e => !e.boss && e.hp > 0 && dist(base, e) <= TW.range));
+    if (t) { t.hp -= TW.dmg * (1 - (t.armor || 0)); t.hitAt = playTime; base.cd = 1 / TW.aps;
+             flashes.push({ x1: BX, y1: BY, x2: t.x, y2: t.y, t: 0.12, color: '#ffd54f' }); }
+  }
   const prey = base.hp > 0 ? units.concat(base) : units;
   for (const e of enemies) {
     e.cd = Math.max(0, e.cd - dt);
