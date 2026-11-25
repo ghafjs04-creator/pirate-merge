@@ -29,7 +29,7 @@ const CONFIG = {
     baseOnly: true,       // 두 유닛이 모두 본진 회복 구역(battle.regen.radius) 안에 있을 때만 합성. "나가서 벌고, 돌아와 합성"
   },
   autoMerge: { on: false, upTo: 3 },
-  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40 },   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
+  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { below: 0.4, back: 0.9 } },   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
@@ -788,7 +788,18 @@ function step(dt) {
     if (u.order) return followOrder(u, dt);
     const home = [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];   // 기지 주변 대기 자리
     // 후퇴: 본진 회복 구역 밖이면 적을 무시하고 먼저 구역 안으로 (돌아오다 구역 끝의 적에 붙잡혀 회복을 못 받던 문제)
-    if (mode === 'hold' && Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius) return moveTo(u, ...home, dt);
+    const outside = Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius;
+    if (mode === 'hold' && outside) return moveTo(u, ...home, dt);
+    if (mode === 'front') {   // 빈사 유닛 자동 빼기: 기지 대기 자리까지 들어간 뒤 제자리에서 사거리 안의 적만 쏨 (구역 경계에서 쫓아온 적과 싸우다 죽던 문제)
+      const f = u.hp / u.maxHp, AR = CONFIG.front.autoRetreat;
+      if (f < AR.below) u.retreat = true; else if (f >= AR.back) u.retreat = false;
+      if (u.retreat) {
+        if (Math.hypot(u.x - home[0], u.y - home[1]) > 8) return moveTo(u, ...home, dt);
+        const t = nearest(u, enemies.filter(e => !e.boss));
+        if (t && dist(u, t) <= u.range) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
+        return;
+      }
+    }
     const t = nearest(u, targets);
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
@@ -949,6 +960,7 @@ function draw() {
     ctx.fill(); ctx.stroke();   // 테두리 색 = 업그레이드 그룹
     if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if (u.healing) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, r + 3, 0, 7); ctx.stroke(); }
+    if (u.retreat) { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }   // 자동으로 빠지는 중
     if (u.order) { ctx.strokeStyle = '#ffeb3b66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.order.x, u.order.y); ctx.stroke(); }
     if (isVital(u, top) && u.hp < u.maxHp * VT.below) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, r + 8 + 2 * Math.sin(playTime * 8), 0, 7); ctx.stroke(); }   // 위험
     ctx.fillStyle = '#000'; ctx.fillText(CONFIG.grades[u.grade - 1].mark, u.x, u.y + 3.5);
@@ -1200,7 +1212,7 @@ $('supply').onclick = () => {
 
 function setMode(m, lv = frontLv) {
   mode = m; frontLv = lv;
-  units.forEach(u => delete u.order);   // 모드 버튼을 누르면 개별 이동 명령 해제
+  units.forEach(u => { delete u.order; delete u.retreat; });   // 모드 버튼을 누르면 개별 이동 명령·자동 빼기 해제
   $('attack').classList.toggle('on', m === 'attack');
   $('hold').classList.toggle('on', m === 'hold');
   document.querySelectorAll('button.front').forEach(b => b.classList.toggle('on', m === 'front' && +b.dataset.lv === lv));
