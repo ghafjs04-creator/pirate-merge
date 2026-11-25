@@ -7,6 +7,7 @@
 //   await measure(20, true, 'CONFIG.enemy.fieldCap = 45;')   // 후보 수치를 시뮬레이션 안에서만 적용
 //   await measure(20, true, "HOLD = () => setMode('front', 2); HOLD();")   // 공격하지 않을 때 늘 전선(3단계)
 //   await measure(20, false, 'IDLE = SMART;')   // 전선 봇: 여유 있을 때만 전선, 다치면 기지 (농성 봇과 비교)
+//   await measure(60, true, '', '배수의 진')          // 안정형 대신 그 시작 조건으로
 // 각 판은 숨긴 iframe에서 새 게임으로 돌린다. 페이지 HTML은 data: URL이면 주소에서, 아니면 fetch로 가져온다.
 //
 // 봇의 판단 (docs/balance-log.md "측정 방법"과 같음):
@@ -36,9 +37,10 @@ var HOLD = () => setMode('hold');   // 공격하지 않을 때의 모드. 전선
 var IDLE = () => {};   // 공격하지 않는 동안 0.5초마다 호출. SMART 참고
 // 전선 봇: 여유 있으면(목표 전투력의 80% 이상, 체력 90% 이상) 전선 3단계, 체력 70% 미만이면 기지로 (덜 조심하면 농성보다 자주 짐)
 var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if (mode !== 'front' || frontLv !== 2) setMode('front', 2); } else if (hpFrac < 0.7 && mode !== 'hold') setMode('hold'); };
-function botStart(seed, consAll) {
+function botStart(seed, consAll, cond) {   // cond: 시작 조건 이름(없으면 제시된 안정형)
   $('seedIn').value = seed; $('seedIn').oninput();
-  [...$('condCards').children].find(b => b.innerText.startsWith('안정형')).click();
+  if (cond) { pre.chosen = CONFIG.conditions.find(c => c.name === cond); renderStart(); }
+  else [...$('condCards').children].find(b => b.innerText.startsWith('안정형')).click();
   pre.level = consAll ? CONFIG.constraints.length : 0;
   $('go').click(); auto.on = true; auto.upTo = 9;
 }
@@ -75,17 +77,17 @@ async function pageHtml() {
 }
 
 // 한 판: 최대 120분(게임 시간). post = 시작 직후 iframe 안에서 실행할 코드 (후보 수치 적용용)
-window.game = async (seed, cons, post = '') => {
+window.game = async (seed, cons, post = '', cond = null) => {
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:400px;height:400px;left:-9999px'; f.srcdoc = await pageHtml();
   const loaded = new Promise(r => f.onload = r); document.body.appendChild(f); await loaded;
-  const w = f.contentWindow; w.eval(BOT); w.eval(`botStart(${JSON.stringify(seed)}, ${cons}); ${post}`);
+  const w = f.contentWindow; w.eval(BOT); w.eval(`botStart(${JSON.stringify(seed)}, ${cons}, ${JSON.stringify(cond)}); ${post}`);
   let r; for (let i = 0; i < 12; i++) { r = w.eval('botRun(600)'); if (r.state !== 'play') break; }
   f.remove(); return r;
 };
 
 // n판 돌리고 요약: 클리어 수, 클리어 시간 중앙값(분), 패배 위치(시간초과 = 120분 동안 승부 안 남)
-window.measure = async (n, cons, post = '') => {
-  const rows = []; for (let i = 0; i < n; i++) rows.push(await game('S' + i, cons, post));
+window.measure = async (n, cons, post = '', cond = null) => {
+  const rows = []; for (let i = 0; i < n; i++) rows.push(await game('S' + i, cons, post, cond));
   const c = rows.filter(r => r.state === 'clear').map(r => r.t).sort((a, b) => a - b);
   const loss = {}; rows.filter(r => r.state !== 'clear').forEach(r => { const k = r.state === 'play' ? '시간초과' : (r.stage === 5 ? '최종' : (r.stage + 1) + '번'); loss[k] = (loss[k] || 0) + 1; });
   return { 클리어: `${c.length}/${n}`, 시간중앙값: c.length ? c[Math.floor(c.length / 2)] : '-', 패배: loss, rows };
