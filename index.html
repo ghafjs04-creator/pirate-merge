@@ -7,6 +7,8 @@
 <script>
 // ===== 설정: 여기 숫자만 고치면 됩니다 =====
 const CONFIG = {
+  // 기본 난이도: 일반 적·보스·최종 보스의 체력·공격과 건물 체력에 곱함(판 시작 때, 제약보다 먼저). 모든 단계를 함께 올리고 내리는 손잡이
+  baseDifficulty: 1.7,   // 1.7: 0단계 100% → 78%(사용자 결정: 기본 난이도를 올려 모든 단계를 어렵게)
   startMineral: 180,      // 시작 미네랄. 자동 수입을 없앤 대신 1번 지점에서 받던 자동 수입(봇 기준 약 110~140)을 시작에 몰아 줌
   // 수입은 처치에서만 (자동 수입 없음, 원작 방식): 일반 적 처치 보상은 enemy.reward × 지점 rewardMul × 위치 배율, 보스 보상은 stages[].boss.reward
   incomeStats: { key: 'F2', window: 60 },   // 개발용 수입 통계: 켜고 끄는 키, 집계 기간(초)
@@ -118,17 +120,18 @@ const CONFIG = {
   // 난이도 단계: 0단계는 제약 없음, k단계는 아래 목록의 앞에서 k개를 켬(위로 갈수록 쉬운 제약). mult = 점수 배율에 더해지는 값
   // 점수 = scoreBase × (1 + 켠 제약 mult 합). 클리어 시간은 점수에 안 들어감 (타임어택 없음, 경쟁은 난이도별 연승 기록)
   scoreBase: 100,
+  // 기본 난이도를 1.7로 올린 뒤 전투 제약(사나운 적·단단한 적·버티는 보스)은 +40/50/40% → +10%, 가난 ×0.8 → ×0.9. 수입이 정해져 있어 기본이 한계 근처면 작은 제약도 판을 끝냄(+20/25/20%에서 7단계 0/60)
   constraints: [
     { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
     { name: '비싼 훈련',   desc: '업그레이드 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.upgrades.baseCost *= 1.5; } },   // 좁은 땅(인구 -5) 대체: 인구를 늘리고 줄이는 효과는 모두 뺌(사용자 결정)
-    { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
-        g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
-    { name: '가난',       desc: '처치 보상 ×0.8', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.8; } },
+    { name: '사나운 적',   desc: '적·보스 공격력 +10%', mult: 0.2, apply: g => {
+        g.cfg.enemy.atk *= 1.1; g.cfg.stages.forEach(s => { s.boss.atk *= 1.1; }); g.cfg.finalBoss.atk *= 1.1; } },
+    { name: '가난',       desc: '처치 보상 ×0.9', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.9; } },
     { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
-    { name: '단단한 적',   desc: '적·보스·건물 체력 +50%', mult: 0.25, apply: g => {
-        g.cfg.enemy.hp *= 1.5; g.cfg.stages.forEach(s => { s.boss.hp *= 1.5; s.buildingHp = Math.round(s.buildingHp * 1.5); }); g.cfg.finalBoss.hp *= 1.5; } },
+    { name: '단단한 적',   desc: '적·보스·건물 체력 +10%', mult: 0.25, apply: g => {
+        g.cfg.enemy.hp *= 1.1; g.cfg.stages.forEach(s => { s.boss.hp *= 1.1; s.buildingHp = Math.round(s.buildingHp * 1.1); }); g.cfg.finalBoss.hp *= 1.1; } },
     // 예전 '끝없는 증원'(시간 강화 가속)은 시간 강화를 없애며 교체. 적 수가 정해진 뒤로는 기다려도 보스가 쉬워지지 않아 보스 강화가 실제 관문이 됨
-    { name: '버티는 보스', desc: '보스·최종 보스 체력 +40%', mult: 0.25, apply: g => { g.cfg.stages.forEach(s => { s.boss.hp *= 1.4; }); g.cfg.finalBoss.hp *= 1.4; } },
+    { name: '버티는 보스', desc: '보스·최종 보스 체력 +10%', mult: 0.25, apply: g => { g.cfg.stages.forEach(s => { s.boss.hp *= 1.1; }); g.cfg.finalBoss.hp *= 1.1; } },
   ],
   // 보스 보상 카드: 보스를 잡으면 3장 중 1장 선택
   cards: [
@@ -680,6 +683,9 @@ function startRun(seed, level) {
   saveJson(PENDING_KEY, level);
   cardRng = rngFor(seed, 'cards');
   rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
+  { const k = CONFIG.baseDifficulty, C = CONFIG;   // 기본 난이도
+    C.enemy.hp *= k; C.enemy.atk *= k; C.finalBoss.hp *= k; C.finalBoss.atk *= k;
+    C.stages.forEach(st => { st.boss.hp *= k; st.boss.atk *= k; st.buildingHp = Math.round(st.buildingHp * k); }); }
   for (const c of cons) c.apply(G);
   buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);
