@@ -18,7 +18,7 @@
 
 window.BOT = `
 renderList = () => {}; renderRun = () => {}; toast = () => {};
-var CARD_PRI = ['전군 정비', '군자금', '보병 훈련', '사이오닉 각성', '비행 편대'];
+var CARD_PRI = ['전군 정비', '군자금', '저격 훈련', '광역 훈련', '전사 훈련'];
 var eff = u => ({ d: u.atk * u.aps * upMul(u, 'atk') * (u.grade === LEGEND ? 1 + legendVal('atk') : 1), h: u.hp * upMul(u, 'def'), hm: u.maxHp * upMul(u, 'def') });
 var power = useMax => { let d = 0, h = 0; for (const u of units) { const e = eff(u); d += e.d; h += useMax ? e.hm : e.h; } return d * h; };
 var K = 2.5;

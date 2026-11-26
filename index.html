@@ -28,17 +28,17 @@ const CONFIG = {
   front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { on: true, below: 0.4, back: 0.9 }, sortieHitMul: 6, formation: { rowSize: 6, gap: 16 } },   // formation: 전선 대형 한 줄 인원, 간격(px)   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
-    { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
-    { name: '8급',  mark: '8',  color: '#8bc34a', units: [ { name: '창병', role: 'melee', group: 'infantry' }, { name: '석궁병', role: 'ranged', group: 'mech' }, { name: '견습술사', role: 'ranged', group: 'psionic' } ] },
-    { name: '7급',  mark: '7',  color: '#4caf50', units: [ { name: '검사', role: 'melee', group: 'infantry' }, { name: '궁수', role: 'ranged', group: 'air' }, { name: '투창병', role: 'ranged', group: 'mech' } ] },
-    { name: '6급',  mark: '6',  color: '#00bcd4', units: [ { name: '기사', role: 'melee', group: 'infantry' }, { name: '장궁병', role: 'ranged', group: 'air' }, { name: '염동술사', role: 'ranged', group: 'psionic' } ] },
-    { name: '5급',  mark: '5',  color: '#2196f3', units: [ { name: '성기사', role: 'melee', group: 'infantry' }, { name: '마법사', role: 'ranged', group: 'psionic' }, { name: '저격수', role: 'ranged', group: 'mech' } ] },
-    { name: '4급',  mark: '4',  color: '#3f51b5', units: [ { name: '광전사', role: 'melee', group: 'infantry' }, { name: '화염술사', role: 'ranged', group: 'mech' }, { name: '그리폰기수', role: 'melee', group: 'air' } ] },
-    { name: '3급',  mark: '3',  color: '#9c27b0', units: [ { name: '용기사', role: 'melee', group: 'air' }, { name: '대마법사', role: 'ranged', group: 'psionic' }, { name: '사냥꾼', role: 'ranged', group: 'infantry' } ] },
-    { name: '2급',  mark: '2',  color: '#ec407a', units: [ { name: '검성', role: 'melee', group: 'infantry' }, { name: '대현자', role: 'ranged', group: 'psionic' }, { name: '강철거인', role: 'melee', group: 'mech' } ] },
-    { name: '1급',  mark: '1',  color: '#ffd600', units: [ { name: '수호신', role: 'melee', group: 'psionic' }, { name: '천궁수', role: 'ranged', group: 'air' }, { name: '마도전차', role: 'ranged', group: 'mech' } ] },
-    { name: '특급', mark: '특', color: '#f44336', units: [ { name: '전쟁신', role: 'melee', group: 'infantry' }, { name: '창조주', role: 'ranged', group: 'psionic' }, { name: '천공룡', role: 'melee', group: 'air' } ] },
-    { name: '전설', mark: '전', color: '#ff9800', units: [ { name: '영웅왕', role: 'melee', group: 'infantry' }, { name: '기계신', role: 'ranged', group: 'mech' }, { name: '불사조', role: 'melee', group: 'air' }, { name: '초월자', role: 'ranged', group: 'psionic' } ] },
+    { name: '9급', mark: '9', color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'warrior' }, { name: '투석꾼', role: 'ranged', group: 'splash' }, { name: '매사냥꾼', role: 'ranged', group: 'sniper' } ] },
+    { name: '8급', mark: '8', color: '#8bc34a', units: [ { name: '창병', role: 'melee', group: 'warrior' }, { name: '견습술사', role: 'ranged', group: 'splash' }, { name: '석궁병', role: 'ranged', group: 'sniper' } ] },
+    { name: '7급', mark: '7', color: '#4caf50', units: [ { name: '검사', role: 'melee', group: 'warrior' }, { name: '투창병', role: 'ranged', group: 'splash' }, { name: '궁수', role: 'ranged', group: 'sniper' } ] },
+    { name: '6급', mark: '6', color: '#00bcd4', units: [ { name: '기사', role: 'melee', group: 'warrior' }, { name: '염동술사', role: 'ranged', group: 'splash' }, { name: '장궁병', role: 'ranged', group: 'sniper' } ] },
+    { name: '5급', mark: '5', color: '#2196f3', units: [ { name: '성기사', role: 'melee', group: 'warrior' }, { name: '마법사', role: 'ranged', group: 'splash' }, { name: '저격수', role: 'ranged', group: 'sniper' } ] },
+    { name: '4급', mark: '4', color: '#3f51b5', units: [ { name: '광전사', role: 'melee', group: 'warrior' }, { name: '화염술사', role: 'ranged', group: 'splash' }, { name: '그리폰기수', role: 'ranged', group: 'sniper' } ] },
+    { name: '3급', mark: '3', color: '#9c27b0', units: [ { name: '용기사', role: 'melee', group: 'warrior' }, { name: '대마법사', role: 'ranged', group: 'splash' }, { name: '사냥꾼', role: 'ranged', group: 'sniper' } ] },
+    { name: '2급', mark: '2', color: '#ec407a', units: [ { name: '검성', role: 'melee', group: 'warrior' }, { name: '대현자', role: 'ranged', group: 'splash' }, { name: '명사수', role: 'ranged', group: 'sniper' } ] },
+    { name: '1급', mark: '1', color: '#ffd600', units: [ { name: '수호신', role: 'melee', group: 'warrior' }, { name: '마도전차', role: 'ranged', group: 'splash' }, { name: '천궁수', role: 'ranged', group: 'sniper' } ] },
+    { name: '특급', mark: '특', color: '#f44336', units: [ { name: '전쟁신', role: 'melee', group: 'warrior' }, { name: '창조주', role: 'ranged', group: 'splash' }, { name: '천공룡', role: 'ranged', group: 'sniper' } ] },
+    { name: '전설', mark: '전', color: '#ff9800', units: [ { name: '영웅왕', role: 'melee', group: 'warrior' }, { name: '기계신', role: 'ranged', group: 'splash' }, { name: '불사조', role: 'ranged', group: 'sniper' } ] },
   ],
   legendLimit: 1,         // 전설은 동시에 이 수까지만. 넘치면 합성 결과를 특급으로 낮춤
   // 전설 강화 상점: 기지 근처 오브젝트를 누르면 열림. 전설 유닛에만 적용 (지금 있는 전설, 앞으로 나올 전설 모두)
@@ -91,15 +91,16 @@ const CONFIG = {
     { count: 100, pack: 6, pos: [ 430,  150], buildingHp: 12000, enemyMul: 9,    rewardMul: 12, boss: { hp: 15600, atk:  270, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
     { count: 300, pack: 6, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
   ],
-  finalBoss: { pos: [1040, 50], hp: 124800, atk: 1200, reward: 0 },   // hp: 인구 고정·시작 조건 제거 뒤 7단계가 35%라 240000에서 ×1.3
+  finalBoss: { pos: [1040, 50], hp: 156000, atk: 1200, reward: 0 },   // 성장 ×1.65 뒤 ×0.4, 기능 3종 뒤 체력 ×1.25
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
-  // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
+  // 기능(업그레이드 단위, grades[].units의 group 값과 이름이 같아야 함). 예전 보병/기계/비행/사이오닉은 이름뿐이라 무작위 그룹 업그레이드가 부대의 약 4분의 1에만 먹혔음.
+  // 기능마다 강한 곳이 달라, 무엇을 업그레이드할지·언제 합칠지(합치면 기능이 무작위로 바뀜)가 고민이 되게 함(사용자 결정)
+  //  atk: 공격 배율, splash: 맞은 적 주변 radius 안의 다른 적에게 피해 × mul, bossMul: 보스에게 주는 피해 배율, bossTaken: 보스에게 받는 피해 배율
   groups: {
-    infantry: { label: '보병',     icon: '🗡️', color: '#f5f5f5' },
-    mech:     { label: '기계',     icon: '⚙️', color: '#ffb74d' },
-    air:      { label: '비행',     icon: '🦅', color: '#4dd0e1' },
-    psionic:  { label: '사이오닉', icon: '🔮', color: '#f06292' },
+    warrior: { label: '전사', icon: '🛡️', color: '#ef9a9a', bossTaken: 0.7 },                     // 근거리. 보스 한 방을 버팀
+    splash:  { label: '광역', icon: '💥', color: '#ffb74d', atk: 0.8, splash: { radius: 35, mul: 0.6 } },   // 무리 처리
+    sniper:  { label: '저격', icon: '🎯', color: '#4dd0e1', bossMul: 1.5 },                       // 보스 딜
   },
   upgrades: {
     atkPerLevel: 0.10,    // 공격 업그레이드 1레벨당 공격력 +10%
@@ -130,11 +131,10 @@ const CONFIG = {
   ],
   // 보스 보상 카드: 보스를 잡으면 3장 중 1장 선택
   cards: [
-    { name: '보병 훈련',     desc: '보병 공격 +2', apply: g => g.up('infantry', 'atk', 2) },
-    { name: '기계 장갑',     desc: '기계 방어 +2', apply: g => g.up('mech', 'def', 2) },
-    { name: '비행 편대',     desc: '비행 공격·방어 +1', apply: g => { g.up('air', 'atk'); g.up('air', 'def'); } },
-    { name: '사이오닉 각성', desc: '사이오닉 공격 +2', apply: g => g.up('psionic', 'atk', 2) },
-    { name: '전군 정비',     desc: '모든 그룹 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
+    { name: '광역 훈련',     desc: '광역 공격 +2', apply: g => g.up('splash', 'atk', 2) },   // 그룹 카드 4장을 기능 3장으로
+    { name: '저격 훈련',     desc: '저격 공격 +2', apply: g => g.up('sniper', 'atk', 2) },
+    { name: '전사 훈련',     desc: '전사 공격·방어 +1', apply: g => { g.up('warrior', 'atk'); g.up('warrior', 'def'); } },
+    { name: '전군 정비',     desc: '모든 기능 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
     { name: '약초 재배',     desc: '포션 기본 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
@@ -423,7 +423,7 @@ function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
   const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length, 'unit'))];
   const [hp, atk, aps, range, speed] = CONFIG.stats[grade - 1], r = CONFIG.roles[t.role];
   return { id: nextId++, grade, name: t.name, role: t.role, group: t.group, maxHp: hp * r.hp, hp: hp * r.hp,
-           atk: atk * r.atk, aps, range: range * r.range, speed, x, y, cd: 0,
+           atk: atk * r.atk * (CONFIG.groups[t.group].atk || 1), aps, range: range * r.range, speed, x, y, cd: 0,
            cost: CONFIG.citizenCost * 2 ** (grade - 1) };   // 해고 환급 기준. 선물 유닛은 시민 값, 산 유닛·합성 결과는 실제로 쓴 미네랄로 덮어씀
 }
 
@@ -514,7 +514,11 @@ function fight(a, t, dt, color) {
   let dmg = a.atk * (a.enr || 1) * upMul(a, 'atk') / upMul(t, 'def') * (1 - (t.armor || 0));   // enr: 보스 격앙 배율   // 그룹 업그레이드는 매번 계산해서 기존 유닛에도 적용
   if (a.grade === LEGEND) dmg *= 1 + legendVal('atk');     // 전설 상점 강화
   if (t.grade === LEGEND) dmg *= 1 - legendVal('armor');
+  const F = a.id ? CONFIG.groups[a.group] : null;   // 기능 효과 (아군이 칠 때 / 보스가 칠 때)
+  if (F && t.boss && F.bossMul) dmg *= F.bossMul;
+  if (a.boss && t.id) dmg *= CONFIG.groups[t.group].bossTaken || 1;
   t.hp -= dmg; t.dmgIn = (t.dmgIn || 0) + dmg;   // dmgIn: 본진 열세 계산용
+  if (F && F.splash) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < F.splash.radius) { e.hp -= dmg * F.splash.mul; e.hitAt = playTime; }
   if (t.thorns && a.id) { a.hp -= dmg * t.thorns; a.hitAt = playTime; }   // 가시 보스: 아군에게 피해 반사
   a.cd = 1 / a.aps;
   flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: 0.12, color });
