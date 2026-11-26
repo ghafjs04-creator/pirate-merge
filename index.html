@@ -128,12 +128,8 @@ const CONFIG = {
     { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
     { type: 'safe', name: '숙련 조교',   desc: '보병 공격 +1', apply: g => g.up('infantry', 'atk') },
     { type: 'safe', name: '튼튼한 성벽', desc: '기지 최대 체력 +500', apply: g => { g.base.maxHp += 500; g.base.hp = g.base.maxHp; } },
-    { type: 'safe', name: '넉넉한 막사', desc: '인구 +5', apply: g => { g.cfg.supply.cap += 5; } },
     { type: 'gamble', name: '배수의 진', desc: '기지 체력 ×0.3, 모든 그룹 공격 +3', apply: g => {
         g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.3); Object.keys(g.cfg.groups).forEach(k => g.up(k, 'atk', 3)); } },
-    { type: 'gamble', name: '소수 정예', desc: '인구 최대 25로 고정, 모든 그룹 공격·방어 +2', apply: g => {
-        g.cfg.supply.cap = Math.min(g.cfg.supply.cap, 25);
-        Object.keys(g.cfg.groups).forEach(k => { g.up(k, 'atk', 2); g.up(k, 'def', 2); }); } },
     { type: 'balanced', name: '정예 출신',   desc: '8급 유닛 4마리로 시작, 시작 미네랄 0', apply: g => { for (let i = 0; i < 4; i++) g.unit(2); g.mineral(-g.cfg.startMineral); } },   // 예전 '8급 2마리, 시민 +5'는 7단계 0/60(시민 값 +50%가 너무 큼)
     { type: 'balanced', name: '허약한 기지', desc: '기지 체력 ×0.6, 본진 회복량 ×2', apply: g => { g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.6); g.cfg.battle.regen.perSec *= 2; } },
     { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
@@ -145,7 +141,7 @@ const CONFIG = {
   scoreBase: 100,
   constraints: [
     { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
-    { name: '좁은 땅',     desc: '인구 -5', mult: 0.15, apply: g => { g.cfg.supply.cap -= 5; } },
+    { name: '비싼 훈련',   desc: '업그레이드 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.upgrades.baseCost *= 1.5; } },   // 좁은 땅(인구 -5) 대체: 인구를 늘리고 줄이는 효과는 모두 뺌(사용자 결정)
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
     { name: '가난',       desc: '처치 보상 ×0.8', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.8; } },
@@ -165,7 +161,6 @@ const CONFIG = {
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
     { name: '약초 재배',     desc: '포션 기본 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
-    { name: '막사 증축',     desc: '인구 +10', apply: g => { g.cfg.supply.cap += 10; } },
     { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
@@ -432,7 +427,7 @@ function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇�
 const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
 const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
-const popCap = () => CONFIG.supply.cap;
+const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
 const canSpawn = () => units.length < popCap() && state === 'play';
 function typeInfo(name) {
   for (let i = 0; i < CONFIG.grades.length; i++) {
