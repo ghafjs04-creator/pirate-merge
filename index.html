@@ -29,7 +29,7 @@ const CONFIG = {
   },
   autoMerge: { on: false, upTo: 3 },
   // sortieHitMul: 전선 출전 기준(자동). 체력(원거리 기준)이 지금 일반 적 한 방의 이 배수 이상인 가장 낮은 급부터 전선에 나가고, 그 아래는 기지를 지킴(곧장 전선에 나가 합성도 못 하고 한두 대에 죽던 문제). 플레이어가 'N급 이상'으로 직접 고정할 수도 있음
-  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { below: 0.4, back: 0.9 }, sortieHitMul: 6 },   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
+  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { below: 0.4, back: 0.9 }, sortieHitMul: 6, formation: { rowSize: 6, gap: 16 } },   // formation: 전선 대형 한 줄 인원, 간격(px)   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급',  mark: '9',  color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'infantry' }, { name: '투석꾼', role: 'ranged', group: 'mech' }, { name: '매사냥꾼', role: 'ranged', group: 'air' } ] },
@@ -490,6 +490,22 @@ function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 
   const m = locMul(p), t = B.fieldRegen.find(t => m < t.below);
   return t ? t.rate : 0;
 }
+// 전선 대형: 기지→지점 방향에 수직으로 옆으로 넓게, 근거리 앞줄·원거리 뒷줄. 출전한 유닛만 번호를 매겨 빈칸 없음
+// (예전엔 화면 기준 가로 8칸 격자라 적이 옆에서 오면 일렬 종대가 되어 줄 끝 유닛에 공격이 몰리고 뒤쪽 원거리는 사거리가 안 닿았음)
+function frontSlots(fp, list) {
+  const F = CONFIG.front.formation, [sx, sy] = curStage().pos, d = Math.hypot(sx - BX, sy - BY) || 1;
+  const fx = (sx - BX) / d, fy = (sy - BY) / d, px = -fy, py = fx;   // 앞 방향, 옆 방향
+  const byId = (a, b) => a.id - b.id, slots = new Map();
+  let row = 0;
+  for (const group of [list.filter(u => u.role === 'melee').sort(byId), list.filter(u => u.role !== 'melee').sort(byId)]) {
+    for (let k = 0; k < group.length; k += F.rowSize, row++) {
+      const n = Math.min(F.rowSize, group.length - k), back = row * F.gap;
+      for (let c = 0; c < n; c++) { const side = (c - (n - 1) / 2) * F.gap;
+        slots.set(group[k + c].id, [fp.x - fx * back + px * side, fp.y - fy * back + py * side]); }
+    }
+  }
+  return slots;
+}
 function frontPoint(lv) {   // 기지→활성 지점 선 위에서 처치 보상 배율이 levels[lv]인 곳 (보스 영역 밖까지만)
   const L = CONFIG.enemy.locReward, F = CONFIG.front, [sx, sy] = curStage().pos, D = Math.hypot(sx - BX, sy - BY);
   const fMax = Math.max(0, (D - CONFIG.boss.guardRadius - F.bossMargin) / D);
@@ -773,6 +789,7 @@ function step(dt) {
                 : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && !inBossZone(e)) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
                 : enemies.filter(e => near(e, BX, BY));
   const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
+  const slots = mode === 'front' ? frontSlots(fp, units.filter(u => !u.order && !u.retreat && u.grade >= sm)) : null;
   units.forEach((u, i) => {
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
@@ -795,7 +812,7 @@ function step(dt) {
     const t = nearest(u, stay ? baseTargets : targets);
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
-    else if (mode === 'front' && !stay) moveTo(u, fp.x - 56 + (i % 8) * 16, fp.y - 24 + Math.floor(i / 8) * 16, dt);   // 전선 대기 자리
+    else if (mode === 'front' && !stay) moveTo(u, ...(slots.get(u.id) || [fp.x, fp.y]), dt);   // 전선 대기 자리 (frontSlots)
     else moveTo(u, ...home, dt);
   });
   const TW = B.tower;   // 본진 수비탑
