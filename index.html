@@ -80,6 +80,7 @@ const CONFIG = {
     hp: 45, atk: 4, aps: 0.8, range: 18, speed: 32,
     reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
     fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
+    advancePay: 1,        // 조기 진격: 건물을 부술 때 남은 적(안 나온 적 + 살아 있는 일반 적)의 처치 보상을 그 지점 최대 전선 배율 × 이 값으로 바로 지급. 보스를 잡을 힘이면 최대 전선도 지킬 힘이라 '기다렸으면 벌었을 돈'과 같게 → 돈 때문에 보스를 미루는 대기가 사라짐(사용자 결정)
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
@@ -88,9 +89,9 @@ const CONFIG = {
   stages: [
     { count: 150, pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
     { count: 140, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
-    { count: 110, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
-    { count: 110, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { count: 300, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
+    { count: 100, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
+    { count: 100, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { count: 270, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, summonCap: 6 },  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
@@ -490,6 +491,11 @@ function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 
   const m = locMul(p), t = B.fieldRegen.find(t => m < t.below);
   return t ? t.rate : 0;
 }
+function advanceValue() {   // 지금 건물을 부수면 받는 조기 진격 지급: 남은 일반 적(안 나온 + 살아 있는, 소환 졸개 제외) × 처치 보상 × 그 지점 최대 전선 배율
+  const mul = frontPoint(CONFIG.front.levels.length - 1).mul * CONFIG.enemy.advancePay, alive = enemies.filter(e => !e.boss && !e.summoned);
+  const unspawned = Math.max(0, curStage().count - spawned), each = CONFIG.enemy.reward * (curStage().rewardMul ?? curStage().enemyMul);
+  return { n: unspawned + alive.length, mul, pay: (unspawned * each + alive.reduce((s, e) => s + e.reward, 0)) * mul };
+}
 // 전선 대형: 기지→지점 방향에 수직으로 옆으로 넓게, 근거리 앞줄·원거리 뒷줄. 출전한 유닛만 번호를 매겨 빈칸 없음
 // (예전엔 화면 기준 가로 8칸 격자라 적이 옆에서 오면 일렬 종대가 되어 줄 끝 유닛에 공격이 몰리고 뒤쪽 원거리는 사거리가 안 닿았음)
 function frontSlots(fp, list) {
@@ -879,6 +885,8 @@ function step(dt) {
   }
   enemies = enemies.filter(e => e.hp > 0);
   if (active && active.hp <= 0) {     // 건물 파괴 → 다음 지점 (마지막이면 최종 보스 등장)
+    const adv = advanceValue();   // 조기 진격 지급 (남은 일반 적은 물러남)
+    if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
     stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
     spawnBoss(stage);
     renderRun();
@@ -1037,7 +1045,8 @@ function renderHud() {
   $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
-  $('power').textContent = stage < FINAL ? `${curStage().count - spawned + enemies.filter(e => !e.boss && !e.summoned).length} / ${curStage().count}` : '-';   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
+  { const a = stage < FINAL ? advanceValue() : null;
+    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` (지금 넘어가면 +${Math.round(a.pay)})` : ''}` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
