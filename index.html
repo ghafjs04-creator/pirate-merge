@@ -74,10 +74,11 @@ const CONFIG = {
     ranged: { label: '원거리', hp: 0.7, atk: 0.9, range: 1.0 },
   },
   enemy: {                // 일반 적 기본값 (지점의 enemyMul을 곱함). 시간이 지나도 세지지 않음: 지점마다 나오는 수(stages[].count)가 정해져 있어 기다려도 얻는 게 없음
-    spawnEvery: 2.5,      // 몇 초마다 1마리
-    hp: 45, atk: 4, aps: 0.8, range: 18, speed: 32,
-    reward: 1.2,          // 처치 시 미네랄 (× 지점 enemyMul, 소수점도 그대로 쌓임. 이전 2의 60%)
-    fieldCap: 30,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
+    // 약한 적을 많이(사용자 결정): 예전 적 1마리(체력 45, 공격 4, 보상 1.2, 2.5초에 1마리)를 3마리로 나눔. 지점별 총수입·평균 적 흐름은 같고, 광역 한 방에 맞는 적이 2.5 → 4.8마리, 적 한 방이 약해 초반 사고가 줄어듦
+    spawnEvery: 2.5 / 3,  // 평균 몇 초마다 1마리 (무리는 pack마리를 spawnEvery × pack초마다)
+    hp: 45 / 3, atk: 4 / 3, aps: 0.8, range: 18, speed: 32,
+    reward: 1.2 / 3,      // 처치 시 미네랄 (× 지점 rewardMul, 소수점도 그대로 쌓임)
+    fieldCap: 90,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
     advancePay: 1,        // 조기 진격: 건물을 부술 때 남은 적(안 나온 적 + 살아 있는 일반 적)의 처치 보상을 그 지점 최대 전선 배율 × 이 값으로 바로 지급. 보스를 잡을 힘이면 최대 전선도 지킬 힘이라 '기다렸으면 벌었을 돈'과 같게 → 돈 때문에 보스를 미루는 대기가 사라짐(사용자 결정)
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
@@ -85,13 +86,13 @@ const CONFIG = {
   // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림. 3~5번은 인구 고정(확장 지출 약 4,800이 사라짐) 뒤 ×0.8
   // count: 그 지점에서 나오는 일반 적 총수(원작 방식). 1·2번 보상(rewardMul 2·4)은 자동 수입이 하던 몫을 메우려고 올림. 다 나오면 더 안 나오고, 최종 보스 단계에는 일반 적이 없음. 막힌 판은 플레이어가 재시작(패배 처리)
   stages: [
-    { count: 150, pack: 3, pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
-    { count: 140, pack: 4, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
-    { count: 100, pack: 5, pos: [ 870,  830], buildingHp:  4200, enemyMul: 5.4,  rewardMul: 4.8,   boss: { hp:  8100, atk:  162, reward:  400 } },
-    { count: 100, pack: 6, pos: [ 430,  150], buildingHp: 12000, enemyMul: 9,    rewardMul: 12, boss: { hp: 15600, atk:  270, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { count: 300, pack: 6, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
+    { count: 450, pack: 9,  pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
+    { count: 420, pack: 12, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
+    { count: 300, pack: 15, pos: [ 870,  830], buildingHp:  4200, enemyMul: 5.4,  rewardMul: 4.8,   boss: { hp:  8100, atk:  162, reward:  400 } },
+    { count: 300, pack: 18, pos: [ 430,  150], buildingHp: 12000, enemyMul: 9,    rewardMul: 12, boss: { hp: 15600, atk:  270, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { count: 900, pack: 18, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
   ],
-  finalBoss: { pos: [1040, 50], hp: 156000, atk: 1200, reward: 0 },   // 성장 ×1.65 뒤 ×0.4, 기능 3종 뒤 체력 ×1.25
+  finalBoss: { pos: [1040, 50], hp: 171600, atk: 1200, reward: 0 },   // 성장 ×1.65 뒤 ×0.4, 기능 3종 뒤 체력 ×1.25, 약한 적 많이 뒤 ×1.1
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 기능(업그레이드 단위, grades[].units의 group 값과 이름이 같아야 함). 예전 보병/기계/비행/사이오닉은 이름뿐이라 무작위 그룹 업그레이드가 부대의 약 4분의 1에만 먹혔음.
@@ -293,7 +294,7 @@ applyStatGrowth();
     <ul id="units"></ul>
   </section>
   <section id="upBox">
-    <h2>그룹 업그레이드</h2>
+    <h2>기능 업그레이드</h2>
     <div id="ups"></div>
   </section>
   <section id="runBox">
