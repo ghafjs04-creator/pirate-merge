@@ -8,7 +8,7 @@
 // ===== 설정: 여기 숫자만 고치면 됩니다 =====
 const CONFIG = {
   startMineral: 180,      // 시작 미네랄. 자동 수입을 없앤 대신 1번 지점에서 받던 자동 수입(봇 기준 약 110~140)을 시작에 몰아 줌
-  // 수입은 처치에서만 (자동 수입 없음, 원작 방식): 일반 적 처치 보상은 enemy.reward × 지점 rewardMul × 위치 배율, 보스 보상은 stages[].boss.reward, 이벤트 보상은 eventPool.rewards
+  // 수입은 처치에서만 (자동 수입 없음, 원작 방식): 일반 적 처치 보상은 enemy.reward × 지점 rewardMul × 위치 배율, 보스 보상은 stages[].boss.reward
   incomeStats: { key: 'F2', window: 60 },   // 개발용 수입 통계: 켜고 끄는 키, 집계 기간(초)
   citizenCost: 10,        // 시민(9급) 뽑기 비용
   citizenElite: 0,        // 시민 뽑기가 8급으로 나올 확률 (정예 징병 카드로 올라감)
@@ -107,14 +107,6 @@ const CONFIG = {
     maxLevel: 10,
   },
   potion: { baseCost: 60, costGrowth: 1.3, cooldown: 20 },  // 전체 회복 포션: 쓸 때마다 가격 ×1.3, 재사용 대기 20초
-  // 이벤트 오브젝트: 판마다 시드로 개수, 위치, 요구 유닛, 보상을 정함 (각 1회 발동)
-  // reward = { mineral: 양 } | { upgrade: 'atk' 또는 'def' } (요구 유닛 그룹 +1레벨) | { unit: 순위 } (5 = 5급, 7 = 3급 유닛 지급)
-  eventPool: {
-    count: [3, 5],        // 최소~최대 개수
-    needMaxGrade: 6,      // 요구 유닛은 순위 1~6(9급~4급) 유닛 이름 중에서
-    names: [ '보물상자', '제단', '비석', '고대 둥지', '버려진 공방', '신비한 샘', '잊힌 유적' ],
-    rewards: [ { mineral: 300 }, { mineral: 600 }, { upgrade: 'atk' }, { upgrade: 'def' }, { unit: 5 }, { unit: 7 } ],
-  },
 
   // ===== 로그라이크 =====
   // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
@@ -162,7 +154,6 @@ const CONFIG = {
     { name: '강철',   desc: '받는 피해 -20%',             armor: 0.2 },
     { name: '소환사', desc: '5초마다 졸개 소환',           summon: 5 },
   ],
-  eventRadius: 20,        // 요구 유닛이 오브젝트에서 이 거리 안에 들어오면 발동
   battle: {
     size: 1200,           // 전장(월드) 크기(px)
     view: 600,            // 화면에 한 번에 보이는 크기(px). size보다 작으면 카메라/미니맵으로 이동
@@ -357,7 +348,6 @@ const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
 const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
 const auto = { ...CONFIG.autoMerge };
 const levels = Object.fromEntries(Object.keys(CONFIG.groups).map(g => [g, { atk: 0, def: 0 }]));
-let events = [];         // 판 시작 때 시드로 정해짐
 const SHOP = CONFIG.legendShop, shop = { x: SHOP.pos[0], y: SHOP.pos[1] };
 const legendLv = Object.fromEntries(SHOP.items.map(i => [i.id, 0]));
 const legendVal = id => SHOP.items.find(i => i.id === id).per * legendLv[id];
@@ -407,12 +397,6 @@ const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costG
 const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
 const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
 const canSpawn = () => units.length < popCap() && state === 'play';
-function typeInfo(name) {
-  for (let i = 0; i < CONFIG.grades.length; i++) {
-    const t = CONFIG.grades[i].units.find(u => u.name === name);
-    if (t) return { grade: i + 1, ...t };
-  }
-}
 
 const gradeName = g => CONFIG.grades[g - 1].name;
 const LEGEND = CONFIG.maxGrade;
@@ -592,17 +576,17 @@ function autoMerge() {
 }
 
 // ===== 수입 통계 (개발용) =====
-const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', event: '이벤트', refund: '해고', other: '카드/조건' };
+const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', refund: '해고', other: '카드/조건' };
 const income = new Map();   // 게임 시간(초, 정수) → 출처별 수입
 function earn(n, src) {
   mineral += n;
-  const s = Math.floor(playTime), b = income.get(s) || { auto: 0, kill: 0, boss: 0, event: 0, other: 0 };
+  const s = Math.floor(playTime), b = income.get(s) || { auto: 0, kill: 0, boss: 0, other: 0 };
   b[src] += n;
   income.set(s, b);
   if (income.size > CONFIG.incomeStats.window + 5) income.delete(income.keys().next().value);   // 오래된 초부터 버림
 }
 function renderIncome() {
-  const win = CONFIG.incomeStats.window, from = playTime - win, sum = { auto: 0, kill: 0, boss: 0, event: 0, other: 0 };
+  const win = CONFIG.incomeStats.window, from = playTime - win, sum = { auto: 0, kill: 0, boss: 0, other: 0 };
   for (const [s, b] of income) if (s >= from) for (const k in sum) sum[k] += b[k];
   const total = Object.values(sum).reduce((a, b) => a + b, 0);
   $('incomeStats').textContent = `최근 ${win}초 수입 (${CONFIG.incomeStats.key}로 끄기)\n`
@@ -669,22 +653,10 @@ function shuffle(arr, rng) {
 }
 const newSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
-function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (보상 카드는 cardRng, 판 안의 운은 rngs)
-  const rt = rngFor(seed, 'trait'), re = rngFor(seed, 'event'), P = CONFIG.eventPool;
+function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성 (보상 카드는 cardRng, 판 안의 운은 rngs). 이벤트 오브젝트는 뺌(사용자 결정)
+  const rt = rngFor(seed, 'trait');
   const traits = Array.from({ length: FINAL + 1 }, () => CONFIG.bossTraits[Math.floor(rt() * CONFIG.bossTraits.length)]);
-  const count = P.count[0] + Math.floor(re() * (P.count[1] - P.count[0] + 1));
-  const names = shuffle(P.names, re), needs = CONFIG.grades.slice(0, P.needMaxGrade).flatMap(g => g.units.map(u => u.name));
-  const avoid = [ { x: BX, y: BY, r: B.regen.radius + 60 }, { x: CONFIG.finalBoss.pos[0], y: CONFIG.finalBoss.pos[1], r: CONFIG.boss.guardRadius + 60 },
-                  ...STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], r: CONFIG.boss.guardRadius + 60 })) ];
-  const evs = [];
-  for (let tries = 0; evs.length < count && tries < 1000; tries++) {
-    const x = 60 + re() * (W - 120), y = 60 + re() * (W - 120);
-    if (avoid.some(a => Math.hypot(a.x - x, a.y - y) < a.r)) continue;   // 기지, 보스 근처, 다른 오브젝트와 떨어지게
-    evs.push({ name: names[evs.length % names.length], x, y, done: false,
-               need: needs[Math.floor(re() * needs.length)], reward: P.rewards[Math.floor(re() * P.rewards.length)] });
-    avoid.push({ x, y, r: 120 });
-  }
-  return { traits, events: evs };
+  return { traits };
 }
 
 const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
@@ -693,7 +665,6 @@ function startRun(seed, level) {
   const r = rollRun(seed), cons = levelCons(level);
   run = { seed, level, constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
   saveJson(PENDING_KEY, level);
-  events = r.events;
   cardRng = rngFor(seed, 'cards');
   rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
   for (const c of cons) c.apply(G);
@@ -840,9 +811,6 @@ function step(dt) {
   }
   for (const a of all) { a.x = Math.min(W - 6, Math.max(6, a.x)); a.y = Math.min(W - 6, Math.max(6, a.y)); }
 
-  for (const v of events) if (!v.done) {
-    if (units.some(u => u.name === v.need && Math.hypot(u.x - v.x, u.y - v.y) < CONFIG.eventRadius)) triggerEvent(v);
-  }
 
   for (const e of enemies) if (e.hp <= 0) {
     kills++; earn(e.boss ? e.reward : e.reward * locMul(e), e.boss ? 'boss' : 'kill');
@@ -913,11 +881,6 @@ function draw() {
   ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(shop.x, shop.y - 16); ctx.lineTo(shop.x + 14, shop.y - 4); ctx.lineTo(shop.x + 14, shop.y + 12);
   ctx.lineTo(shop.x - 14, shop.y + 12); ctx.lineTo(shop.x - 14, shop.y - 4); ctx.fill();
   ctx.fillStyle = '#ffcc80'; ctx.fillText('전설 상점', shop.x, shop.y + 28);
-  for (const v of events) {   // 이벤트 오브젝트: 노란 마름모 (발동 후 회색)
-    ctx.fillStyle = v.done ? '#3a3f4b' : '#ffd54f';
-    ctx.beginPath(); ctx.moveTo(v.x, v.y - 12); ctx.lineTo(v.x + 12, v.y); ctx.lineTo(v.x, v.y + 12); ctx.lineTo(v.x - 12, v.y); ctx.fill();
-    ctx.fillStyle = v.done ? '#666' : '#ffd54f'; ctx.fillText(v.name, v.x, v.y > W - 40 ? v.y - 18 : v.y + 26);
-  }
   if (stage < FINAL) { ctx.strokeStyle = '#7a4a9a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...CONFIG.finalBoss.pos, 18, 0, 7); ctx.stroke(); }
   for (const f of flashes) {
     ctx.strokeStyle = f.color; ctx.lineWidth = 2;
@@ -965,7 +928,6 @@ function drawMinimap() {   // 화면 좌표
   ctx.fillStyle = '#000c'; ctx.fillRect(MM.x, MM.y, MM.size, MM.size);
   dot(base, '#4f8cff', 6);
   buildings.forEach((b, i) => b.hp > 0 && dot(b, i === stage ? '#e5484d' : '#777', 5));
-  events.forEach(v => !v.done && dot(v, '#ffd54f', 4));
   dot(shop, '#ff9800', 5);
   enemies.forEach(e => dot(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 5 : 2));
   units.forEach(u => dot(u, CONFIG.grades[u.grade - 1].color, 3));
@@ -1074,22 +1036,6 @@ function toast(text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
 }
 
-function triggerEvent(v) {
-  v.done = true;
-  const r = v.reward;
-  let msg;
-  if (r.mineral) { earn(r.mineral, 'event'); msg = `미네랄 +${r.mineral}`; }
-  else if (r.upgrade) {   // 요구 유닛의 그룹에 +1
-    const g = typeInfo(v.need).group, k = r.upgrade, L = levels[g];
-    L[k] = Math.min(CONFIG.upgrades.maxLevel, L[k] + 1);
-    msg = `${CONFIG.groups[g].label} ${k === 'atk' ? '공격' : '방어'} 업그레이드 +1`;
-  } else if (r.unit) {
-    const u = makeUnit(r.unit, v.x, v.y);
-    units.push(u); renderList();
-    msg = `${gradeName(r.unit)} ${u.name} 합류`;
-  }
-  toast(`✨ ${v.name} 이벤트 발생! ${msg}`);
-}
 
 
 $('potion').onclick = () => {
@@ -1159,11 +1105,6 @@ $('field').onpointercancel = () => { drag = null; };
 
 function fieldTap(x, y) {
   if (Math.hypot(shop.x - x, shop.y - y) < 22) return openShop();
-  const v = events.find(v => Math.hypot(v.x - x, v.y - y) < 18);
-  if (v) {
-    const t = typeInfo(v.need);
-    return toast(v.done ? `${v.name}: 이미 발동했어요` : `${v.name}: ${gradeName(t.grade)} ${CONFIG.groups[t.group].label} '${v.need}'을(를) 이곳에 보내세요`);
-  }
   const u = nearest({ x, y }, units);
   if (u && dist(u, { x, y }) < 14) return toggleSelect(u.id);
   const sel = units.filter(u => selected.includes(u.id));
@@ -1249,10 +1190,9 @@ for (const g of Object.keys(CONFIG.groups)) {
   console.assert(Math.min(...gs) <= 3 && Math.max(...gs) >= 8, 'group not spread over grades', g);
 }
 CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u.group], 'unknown group', u.name)));
-console.assert(CONFIG.eventPool.names.length >= CONFIG.eventPool.count[1], 'eventPool: names fewer than max count');
 console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
-console.assert(JSON.stringify(r1) === JSON.stringify(r2) && r1.events.length >= CONFIG.eventPool.count[0], 'seed not deterministic or events missing');
+console.assert(JSON.stringify(r1) === JSON.stringify(r2), 'seed not deterministic');
 
 STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 1번 지점 보스 범위가 회복 구역과 겹치지 않음
   const d = Math.hypot(s.pos[0] - BX, s.pos[1] - BY), prev = i ? Math.hypot(STAGES[i - 1].pos[0] - BX, STAGES[i - 1].pos[1] - BY) : 0;
