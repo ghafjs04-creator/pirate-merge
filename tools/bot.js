@@ -10,7 +10,7 @@
 // 각 판은 숨긴 iframe에서 새 게임으로 돌린다. 페이지 HTML은 data: URL이면 주소에서, 아니면 fetch로 가져온다.
 //
 // 봇의 판단 (docs/balance-log.md "측정 방법"과 같음):
-// - 자동 합성(같은 등급, 1급 이하), 미네랄 생기면 즉시 시민 뽑기, 싼 업그레이드 구매
+// - 자동 합성(평소 출전 기준 아래만, 인구가 차면 1급 이하 전부), 미네랄 생기면 즉시 시민 뽑기, 싼 업그레이드 구매
 // - 예상 전투력(공격 합 × 체력 합)이 목표의 K배면 전군 공격, 체력 35% 미만이면 후퇴, 공격 중 55% 미만이면 포션
 // - 5번 건물은 최종 보스를 이길 힘이 될 때 부숨
 // - 지점의 적을 다 잡았고 미네랄이 거의 없으면 모자라도 보스에 도전 (원작 방식 경제)
@@ -32,7 +32,7 @@ function target() {
   if (stage === FINAL - 1) t = Math.max(t, finalTerm());
   return K * t;
 }
-var FT = null;
+var FT = null, PREP = false;
 var HOLD = () => setMode('hold');   // 공격하지 않을 때의 모드. 전선 비교: post에 "HOLD = () => setMode('front', 2); HOLD();"
 var IDLE = () => {};   // 공격하지 않는 동안 0.5초마다 호출. SMART 참고
 // 전선 봇: 여유 있으면(목표 전투력의 80% 이상, 체력 90% 이상) 전선 3단계, 체력 70% 미만이면 기지로 (덜 조심하면 농성보다 자주 짐)
@@ -40,7 +40,7 @@ var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   pre.level = consAll ? CONFIG.constraints.length : 0;
-  $('go').click(); auto.on = true; auto.upTo = 9;
+  $('go').click(); auto.on = true; auto.upTo = 0;
 }
 function botRun(maxSecs) {
   const dt = 0.1; let acc = 0;
@@ -56,9 +56,13 @@ function botRun(maxSecs) {
     if (mode === 'attack') {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
-    } else if ((maxP >= tgt || (drained && mineral < 10)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) setMode('attack');   // 더 벌 수 없으면 모자라도 도전
+    } else if ((PREP || maxP >= tgt || (drained && mineral < 10)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) {   // 더 벌 수 없으면 모자라도 도전
+      const pairs = [...Array(9).keys()].some(i => units.filter(u => u.grade === i + 1 && inBase(u)).length >= 2);
+      if (pairs) PREP = true; else { PREP = false; setMode('attack'); }   // 보스 전에 본진에서 1급까지 합친 뒤 공격 (합치면 전투력 추정이 내려가도 그대로 공격)
+    }
     else IDLE(maxP, tgt, hpFrac);
     while (buyCitizen()) {}
+    auto.upTo = canSpawn() && !PREP ? 0 : 9;   // 평소엔 출전 기준 아래만 합성, 인구가 차거나 보스에 도전하기 전엔 1급까지
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
     let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k]; if (lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) < best.c)) best = { g, k, c: upCost(lv) }; }
