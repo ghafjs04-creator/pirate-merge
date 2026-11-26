@@ -11,7 +11,7 @@
 // 각 판은 숨긴 iframe에서 새 게임으로 돌린다. 페이지 HTML은 data: URL이면 주소에서, 아니면 fetch로 가져온다.
 //
 // 봇의 판단 (docs/balance-log.md "측정 방법"과 같음):
-// - 안정형 시작 조건, 자동 합성(같은 등급, 1급 이하), 미네랄 생기면 즉시 시민 뽑기, 인구 차면 확장, 싼 업그레이드 구매
+// - 안정형 시작 조건, 자동 합성(같은 등급, 1급 이하), 미네랄 생기면 즉시 시민 뽑기, 싼 업그레이드 구매
 // - 예상 전투력(공격 합 × 체력 합)이 목표의 K배면 전군 공격, 체력 35% 미만이면 후퇴, 공격 중 55% 미만이면 포션
 // - 5번 건물은 최종 보스를 이길 힘이 될 때 부숨
 // - 지점의 적을 다 잡았고 미네랄이 거의 없으면 모자라도 보스에 도전 (원작 방식 경제)
@@ -62,7 +62,6 @@ function botRun(maxSecs) {
     } else if ((maxP >= tgt || (drained && mineral < 10)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) setMode('attack');   // 더 벌 수 없으면 모자라도 도전
     else IDLE(maxP, tgt, hpFrac);
     while (buyCitizen()) {}
-    if (!canSpawn() && popCap() < CONFIG.supply.max && mineral >= supplyCost()) { mineral -= supplyCost(); supplyBuys++; }
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
     let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k]; if (lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) < best.c)) best = { g, k, c: upCost(lv) }; }

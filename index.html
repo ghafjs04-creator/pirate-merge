@@ -13,12 +13,8 @@ const CONFIG = {
   citizenCost: 10,        // 시민(9급) 뽑기 비용
   citizenElite: 0,        // 시민 뽑기가 8급으로 나올 확률 (정예 징병 카드로 올라감)
   citizenBulk: 5,         // 묶음 뽑기 버튼 한 번에 뽑는 최대 수
-  supply: {               // 인구수: 동시에 보유할 수 있는 유닛 수
-    base: 20,             // 기본
-    step: 5,              // 한 번 늘릴 때 +5
-    baseCost: 100,        // 첫 확장 가격
-    costGrowth: 1.5,      // 살 때마다 가격 ×1.5
-    max: 60,              // 최대
+  supply: {               // 인구수: 동시에 보유할 수 있는 유닛 수. 고정(사용자 결정): 확장 구매는 막혔을 때 내는 세금일 뿐 고를 이유가 없어서 뺌
+    cap: 40,
   },
   // 등급은 내부에서 순위 숫자로 계산: 1=9급, 2=8급 … 9=1급, 10=특급, 11=전설
   maxGrade: 11,
@@ -84,14 +80,14 @@ const CONFIG = {
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
-  // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림
+  // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림. 3~5번은 인구 고정(확장 지출 약 4,800이 사라짐) 뒤 ×0.8
   // count: 그 지점에서 나오는 일반 적 총수(원작 방식). 1·2번 보상(rewardMul 2·4)은 자동 수입이 하던 몫을 메우려고 올림. 다 나오면 더 안 나오고, 최종 보스 단계에는 일반 적이 없음. 막힌 판은 플레이어가 재시작(패배 처리)
   stages: [
     { count: 150, pack: 3, pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
     { count: 140, pack: 4, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
-    { count: 100, pack: 5, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
-    { count: 100, pack: 6, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { count: 300, pack: 6, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
+    { count: 100, pack: 5, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 4.8,   boss: { hp: 13500, atk:  270, reward:  400 } },
+    { count: 100, pack: 6, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 12, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { count: 300, pack: 6, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 28, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
@@ -132,13 +128,12 @@ const CONFIG = {
     { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
     { type: 'safe', name: '숙련 조교',   desc: '보병 공격 +1', apply: g => g.up('infantry', 'atk') },
     { type: 'safe', name: '튼튼한 성벽', desc: '기지 최대 체력 +500', apply: g => { g.base.maxHp += 500; g.base.hp = g.base.maxHp; } },
-    { type: 'safe', name: '넉넉한 막사', desc: '기본 인구 +3', apply: g => { g.cfg.supply.base += 3; } },
+    { type: 'safe', name: '넉넉한 막사', desc: '인구 +5', apply: g => { g.cfg.supply.cap += 5; } },
     { type: 'gamble', name: '배수의 진', desc: '기지 체력 ×0.3, 모든 그룹 공격 +3', apply: g => {
         g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.3); Object.keys(g.cfg.groups).forEach(k => g.up(k, 'atk', 3)); } },
     { type: 'gamble', name: '소수 정예', desc: '인구 최대 25로 고정, 모든 그룹 공격·방어 +2', apply: g => {
-        g.cfg.supply.max = 25; g.cfg.supply.base = Math.min(g.cfg.supply.base, 25);
+        g.cfg.supply.cap = Math.min(g.cfg.supply.cap, 25);
         Object.keys(g.cfg.groups).forEach(k => { g.up(k, 'atk', 2); g.up(k, 'def', 2); }); } },
-    { type: 'balanced', name: '좁은 막사',   desc: '기본 인구 -5, 인구 확장 가격 ×0.6', apply: g => { g.cfg.supply.base -= 5; g.cfg.supply.baseCost *= 0.6; } },
     { type: 'balanced', name: '정예 출신',   desc: '8급 유닛 4마리로 시작, 시작 미네랄 0', apply: g => { for (let i = 0; i < 4; i++) g.unit(2); g.mineral(-g.cfg.startMineral); } },   // 예전 '8급 2마리, 시민 +5'는 7단계 0/60(시민 값 +50%가 너무 큼)
     { type: 'balanced', name: '허약한 기지', desc: '기지 체력 ×0.6, 본진 회복량 ×2', apply: g => { g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.6); g.cfg.battle.regen.perSec *= 2; } },
     { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
@@ -150,7 +145,7 @@ const CONFIG = {
   scoreBase: 100,
   constraints: [
     { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
-    { name: '좁은 땅',     desc: '인구 최대 -5', mult: 0.15, apply: g => { g.cfg.supply.max -= 5; g.cfg.supply.base = Math.min(g.cfg.supply.base, g.cfg.supply.max); } },
+    { name: '좁은 땅',     desc: '인구 -5', mult: 0.15, apply: g => { g.cfg.supply.cap -= 5; } },
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
     { name: '가난',       desc: '처치 보상 ×0.8', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.8; } },
@@ -170,7 +165,7 @@ const CONFIG = {
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
     { name: '약초 재배',     desc: '포션 기본 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
-    { name: '막사 증축',     desc: '기본 인구 +5, 인구 최대 +10, 인구 확장 가격 ×0.5', apply: g => { g.cfg.supply.base += 5; g.cfg.supply.max += 10; g.cfg.supply.baseCost *= 0.5; } },
+    { name: '막사 증축',     desc: '인구 +10', apply: g => { g.cfg.supply.cap += 10; } },
     { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
@@ -288,7 +283,6 @@ const CONFIG = {
   <header>
     <span>💎 미네랄 <span id="mineral">0</span></span>
     <span>유닛 <b id="pop"></b></span>
-    <button id="supply"></button>
     <button id="buy">시민 뽑기 (<span id="cost"></span>)</button>
     <button id="buy5">시민 ×<span id="bulkN"></span></button>
     <button id="merge" disabled>선택한 2마리 합성</button>
@@ -417,7 +411,7 @@ const G = {   // 시작 조건/카드의 apply(g)에 넘기는 도구
   up(group, kind, n = 1) { levels[group][kind] = Math.min(CONFIG.upgrades.maxLevel, levels[group][kind] + n); },
   unit(grade) { units.push(makeUnit(grade)); renderList(); },
 };
-let potionUses = 0, potionCd = 0, supplyBuys = 0, drag = null;
+let potionUses = 0, potionCd = 0, drag = null;
 const squads = { 1: [], 2: [], 3: [] };   // 부대별 유닛 id
 
 const $ = id => document.getElementById(id);
@@ -438,8 +432,7 @@ function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇�
 const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
 const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
-const popCap = () => Math.min(CONFIG.supply.max, CONFIG.supply.base + CONFIG.supply.step * supplyBuys);
-const supplyCost = () => Math.round(CONFIG.supply.baseCost * CONFIG.supply.costGrowth ** supplyBuys);
+const popCap = () => CONFIG.supply.cap;
 const canSpawn = () => units.length < popCap() && state === 'play';
 function typeInfo(name) {
   for (let i = 0; i < CONFIG.grades.length; i++) {
@@ -1049,9 +1042,6 @@ function renderHud() {
   $('mineral').textContent = Math.floor(mineral);
   $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
   $('pop').textContent = `${units.length}/${popCap()}`;
-  const maxed = popCap() >= CONFIG.supply.max;
-  $('supply').textContent = maxed ? '인구 최대' : `인구 +${CONFIG.supply.step} (${supplyCost()})`;
-  $('supply').disabled = maxed || mineral < supplyCost() || state !== 'play';
   const pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
   const why = pair.length === 2 ? mergeBlock(...pair) : null;
   $('merge').disabled = pair.length !== 2 || !!why || state !== 'play';
@@ -1240,12 +1230,6 @@ for (const b of document.querySelectorAll('[data-squad]')) b.onclick = () => {
   selectOnly(units.filter(u => squads[b.dataset.squad].includes(u.id)).map(u => u.id));
 };
 
-$('supply').onclick = () => {
-  const c = supplyCost();
-  if (popCap() >= CONFIG.supply.max || mineral < c || state !== 'play') return;
-  mineral -= c; supplyBuys++;
-  renderList();
-};
 
 function setMode(m, lv = frontLv) {
   mode = m; frontLv = lv;
@@ -1322,7 +1306,7 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
   if (!i) console.assert(d - 30 > B.regen.radius + CONFIG.boss.guardRadius, 'stage 1 overlaps regen zone');
 });
 STAGES.forEach((s, i) => console.assert(s.count > 0, 'stage enemy count', i + 1));
-console.assert(CONFIG.supply.base <= CONFIG.supply.max && CONFIG.supply.step > 0, 'supply config');
+console.assert(CONFIG.supply.cap > 0, 'supply config');
 // 시작 화면: 시드 → 시작 조건 카드 3장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 const pre = { seed: '', rerolls: 0, chosen: null, level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
