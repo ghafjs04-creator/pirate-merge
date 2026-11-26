@@ -201,8 +201,22 @@ applyStatGrowth();
   #mineral { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .preview { font-size: 14px; color: var(--muted); }
   .preview .low { color: var(--danger); font-weight: 700; }
-  .stat { color: var(--muted); font-variant-numeric: tabular-nums; width: 100%; }
-  .stat b { color: var(--text); font-weight: 600; }
+  header { flex-direction: column; align-items: stretch; }
+  .topline { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .res { font-size: 16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { background: var(--panel); border-radius: 999px; padding: 4px 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip b { color: var(--text); font-weight: 600; }
+  .ctl { display:flex; flex-wrap:wrap; gap:8px; }
+  .grp { background: var(--panel); border-radius: 10px; padding: 8px 10px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .grp .gl { width:100%; font-size: 12px; color: var(--muted); }
+  .grp button { padding: 7px 12px; font-size: 14px; }
+  button.sub { background:#333845; }
+  #units li.ghead { background:#2d3240; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-weight:600; }
+  #units li.ghead .gname { flex:1; }
+  #units li.ghead button { padding:3px 8px; font-size:12px; background:#3a4050; }
+  #units li.ghead small { font-weight: 400; }
+  #units li.child { margin-left: 14px; }
   #fieldBox { grid-area: field; padding: 8px; }
   #field { display:block; width:100%; aspect-ratio: 1; max-width: 100%; background:#0f1a14; border-radius: 6px; }
   #unitBox { grid-area: units; }
@@ -259,33 +273,49 @@ applyStatGrowth();
 <body>
 <main>
   <header>
-    <span>💎 미네랄 <span id="mineral">0</span></span>
-    <span>유닛 <b id="pop"></b></span>
-    <button id="buy">시민 뽑기 (<span id="cost"></span>)</button>
-    <button id="buy5">시민 ×<span id="bulkN"></span></button>
-    <button id="merge" disabled>선택한 2마리 합성</button>
-    <button id="fire" disabled>선택 해고</button>
-    <span id="mergePreview" class="preview"></span>
-    <button id="potion">회복 포션</button>
-    <button id="attack" class="mode">공격</button>
-    <button id="hold" class="mode on">후퇴</button>
-    <button id="front0" class="mode front" data-lv="0">전선</button>
-    <button id="front1" class="mode front" data-lv="1">전선</button>
-    <button id="front2" class="mode front" data-lv="2">전선</button>
-    <label>출전 <select id="sortie"></select></label>
-    <label><input type="checkbox" id="autoPull"> 자동 빼기</label>
-    <label><input type="checkbox" id="autoOn"> 자동 합성</label>
-    <label><select id="autoUpTo"></select> 이하</label>
-    <button id="quit">재시작</button>
-    <span class="stat">지점 <b id="stage"></b> · 건물 <b id="bhp"></b> · 보스 <b id="boss"></b> · 기지 <b id="basehp"></b> · 처치 <b id="kills">0</b> · 남은 적 <b id="power"></b></span>
+    <div class="topline">
+      <span class="res" title="적을 잡으면 들어와요. 시민 뽑기, 업그레이드, 포션에 써요">💎 미네랄 <span id="mineral">0</span></span>
+      <span class="res" title="동시에 가질 수 있는 유닛 수. 차면 합성해서 자리를 비워요">👥 유닛 <b id="pop"></b></span>
+      <span class="chips">
+        <span class="chip" title="지점 5곳을 차례로 부수고 최종 보스를 잡으면 클리어">📍 지점 <b id="stage"></b></span>
+        <span class="chip" title="지금 지점의 적 건물. 부수면 다음 지점으로 넘어가요">🏯 건물 <b id="bhp"></b></span>
+        <span class="chip" title="지금 지점의 보스. 잡으면 강화 카드를 골라요">👹 보스 <b id="boss"></b></span>
+        <span class="chip" title="내 기지. 0이 되면 패배">🏰 기지 <b id="basehp"></b></span>
+        <span class="chip" title="이 지점에서 앞으로 잡을 수 있는 적. 건물을 일찍 부수면 남은 적 몫을 한 번에 받아요">⚔️ 남은 적 <b id="power"></b></span>
+        <span class="chip" title="지금까지 잡은 적">☠️ <b id="kills">0</b></span>
+      </span>
+    </div>
+    <div class="ctl">
+      <div class="grp"><span class="gl">부대 만들기</span>
+        <button id="buy" title="9급 유닛 1마리를 뽑아요">시민 뽑기 (<span id="cost"></span>)</button>
+        <button id="buy5" title="시민을 여러 명 한 번에 뽑아요">×<span id="bulkN"></span></button>
+        <button id="merge" disabled title="같은 등급 2마리를 골라 합치면 한두 등급 위 유닛 1마리가 돼요. 본진(파란 원) 안에서만 돼요">선택한 2마리 합성</button>
+        <button id="fire" disabled class="sub" title="골라 둔 유닛을 내보내고 들어간 미네랄의 절반을 돌려받아요">선택 해고</button>
+        <label title="이 등급까지는 짝이 생기면 본진에서 자동으로 합쳐요. '자동'은 싸움에서 의미가 없어진 낮은 등급만 합쳐요"><input type="checkbox" id="autoOn"> 자동 합성 <select id="autoUpTo"></select> 이하</label>
+        <span id="mergePreview" class="preview"></span>
+      </div>
+      <div class="grp"><span class="gl">명령 (오른쪽일수록 위험하지만 보상이 큼)</span>
+        <button id="hold" class="mode on" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서는 회복되고 합성할 수 있어요">🏠 후퇴</button>
+        <button id="front0" class="mode front" data-lv="0" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front1" class="mode front" data-lv="1" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front2" class="mode front" data-lv="2" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="attack" class="mode" title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">⚔️ 총공격</button>
+        <label title="전선에 나갈 최소 등급. '자동'은 적 한 방에 쉽게 죽는 낮은 등급을 기지에 남겨요">출전 <select id="sortie"></select></label>
+        <label title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
+      </div>
+      <div class="grp"><span class="gl">기타</span>
+        <button id="potion" title="모든 유닛의 체력을 회복해요. 쓸 때마다 비싸지고 잠깐 기다려야 해요">회복 포션</button>
+        <button id="quit" class="sub" title="이번 판을 패배로 기록하고 처음으로. 3초 안에 두 번 눌러야 해요">재시작</button>
+      </div>
+    </div>
   </header>
   <section id="fieldBox">
-    <div class="fieldbar"><button id="dragMode"></button><span>오른쪽 아래 미니맵을 눌러 이동 · PC는 Shift+드래그로 박스 선택</span></div>
+    <div class="fieldbar"><button id="dragMode"></button><span>전장을 끌어 화면 이동 · 오른쪽 아래 미니맵을 눌러 이동</span></div>
     <canvas id="field"></canvas>
   </section>
   <section id="unitBox">
     <h2>유닛 (<span id="count">0</span>) · 선택 <span id="selCount">0</span></h2>
-    <p class="hint">목록 클릭이나 전장 박스 드래그로 선택 → 전장 빈 곳을 누르면 이동. 2마리를 고르면 합성.</p>
+    <p class="hint">등급 줄을 누르면 펼쳐져요. 유닛을 골라(목록 클릭, PC는 전장에서 Shift+드래그) 전장 빈 곳을 누르면 그리로 이동해요. 같은 등급 2마리를 고르면 합성 버튼이 켜져요.</p>
     <div class="squads">
       <button id="selAll">전체 선택</button>
       <button id="selNone">선택 해제</button>
@@ -1045,7 +1075,10 @@ function renderHud() {
     const m = auto.upTo ? 0 : sortieMin() - 1, mo = $('autoUpTo').options[0], mt = m ? `자동 (${gradeName(m)})` : '자동 (없음)';
     if (mo.textContent !== mt) mo.textContent = mt;
     if (o.textContent !== txt) { if (lastAutoSortie && mode === 'front' && !sortie && a !== lastAutoSortie) toast(a > lastAutoSortie ? `적이 강해져 이제 ${gradeName(a - 1)} 이하는 기지에 남아요` : `이제 ${gradeName(a)}부터 전선에 나가요`); o.textContent = txt; lastAutoSortie = a; } }
-  document.querySelectorAll('button.front').forEach(b => { const p = frontPoint(+b.dataset.lv); b.textContent = `전선 ×${p.mul.toFixed(1)} · 회복 ${Math.round(regenAt(p) * 100)}%`; });   // 지금 지점에서 실제 배율 (보스 영역 때문에 줄 수 있음)
+  { let prev = null;   // 전선 버튼: 지금 지점에서 실제 보상 배율·회복 (보스 영역 때문에 뒤 단계가 앞 단계와 같은 자리로 잘리면 끔)
+    document.querySelectorAll('button.front').forEach(b => { const lv = +b.dataset.lv, p = frontPoint(lv), m = p.mul.toFixed(1), same = prev === m;
+      const txt = same ? `전선 ${lv + 1} (이 지점은 여기까지)` : `전선 ${lv + 1} · 보상 ×${m} · 회복 ${Math.round(regenAt(p) * 100)}%`;
+      if (b.textContent !== txt) b.textContent = txt; b.disabled = same && !(mode === 'front' && frontLv === lv); prev = m; }); }
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
   $('mineral').textContent = Math.floor(mineral);
   $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
@@ -1057,12 +1090,12 @@ function renderHud() {
   $('fire').disabled = !pair.length || state !== 'play';
   if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
   $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}` : '최종 보스';
-  $('bhp').textContent = active ? `${Math.ceil(active.hp)}/${active.maxHp}` : '-';
-  $('boss').textContent = boss ? `생존 (${Math.ceil(boss.hp)}) · ${boss.trait.name}` : (run ? '처치' : '-');
+  $('bhp').textContent = active ? `${Math.round(active.hp / active.maxHp * 100)}%` : '-';
+  $('boss').textContent = boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
   { const a = stage < FINAL ? advanceValue() : null;
-    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` (지금 넘어가면 +${Math.round(a.pay)})` : ''}` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
+    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 건물 부수면 +${Math.round(a.pay)}` : ''}` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
@@ -1084,18 +1117,34 @@ function renderList() {
     const n = b.dataset.squad;
     b.textContent = `${n} (${units.filter(u => squads[n].includes(u.id)).length})`;
   }
-  const ul = $('units');
+  const ul = $('units');   // 등급별로 묶어서: 머리줄(수·기능별 수·선택·짝 합성) + 펼치면 한 마리씩
   ul.innerHTML = '';
-  for (const u of [...units].sort((x, y) => y.grade - x.grade || x.id - y.id)) {
-    const li = document.createElement('li'), g = CONFIG.grades[u.grade - 1];
-    const grp = CONFIG.groups[u.group];
-    li.innerHTML = `${grp.icon} <b>${g.name}</b> · ${u.name} <small>${grp.label} · ${CONFIG.roles[u.role].label}</small><span class="hp"><i></i></span>`;
-    li.dataset.id = u.id;
-    li.style.color = g.color;
-    li.style.borderLeft = `4px solid ${grp.color}`;
-    if (selected.includes(u.id)) li.className = 'sel';
-    li.onclick = () => toggleSelect(u.id);
-    ul.appendChild(li);
+  const top = topGrade();
+  for (let gr = LEGEND; gr >= 1; gr--) {
+    const list = units.filter(u => u.grade === gr).sort((x, y) => x.id - y.id);
+    if (!list.length) continue;
+    const g = CONFIG.grades[gr - 1], open = openGrades.has(gr) ?? false, pairs = Math.floor(list.filter(inBase).length / 2);
+    const by = Object.entries(CONFIG.groups).map(([k, f]) => { const n = list.filter(u => u.group === k).length; return n ? `${f.icon}${n}` : ''; }).join(' ');
+    const head = document.createElement('li'); head.className = 'ghead'; head.style.color = g.color; head.style.borderLeft = `4px solid ${g.color}`;
+    head.innerHTML = `<span class="gname">${openGrades.has(gr) ? '▾' : '▸'} ${g.name} ×${list.length} <small>${by}</small></span>`;
+    const bSel = document.createElement('button'); bSel.textContent = '모두 선택'; bSel.title = '이 등급 유닛을 모두 골라요';
+    bSel.onclick = e => { e.stopPropagation(); selectOnly(list.map(u => u.id)); };
+    const bMerge = document.createElement('button'); bMerge.textContent = `짝 합성 (${pairs})`; bMerge.disabled = !pairs || state !== 'play' || gr === LEGEND;
+    bMerge.title = '본진 안에 있는 이 등급 유닛을 두 마리씩 모두 합쳐요';
+    bMerge.onclick = e => { e.stopPropagation(); mergeGrade(gr); };
+    head.append(bSel, bMerge);
+    head.onclick = () => { openGrades.has(gr) ? openGrades.delete(gr) : openGrades.add(gr); renderList(); };
+    ul.appendChild(head);
+    if (!openGrades.has(gr) && !list.some(u => selected.includes(u.id) || isVital(u, top))) continue;   // 접혀 있어도 고른 유닛·주요 유닛은 보여 줌
+    for (const u of list) {
+      if (!openGrades.has(gr) && !selected.includes(u.id) && !isVital(u, top)) continue;
+      const li = document.createElement('li'), grp = CONFIG.groups[u.group];
+      li.innerHTML = `${grp.icon} <b>${g.name}</b> · ${u.name} <small>${grp.label} · ${CONFIG.roles[u.role].label}</small><span class="hp"><i></i></span>`;
+      li.dataset.id = u.id; li.style.color = g.color; li.style.borderLeft = `4px solid ${grp.color}`;
+      li.className = 'child' + (selected.includes(u.id) ? ' sel' : '');
+      li.onclick = () => toggleSelect(u.id);
+      ul.appendChild(li);
+    }
   }
   renderHud();
 }
@@ -1114,6 +1163,11 @@ function toggleSelect(id) {
   renderList();
 }
 function selectOnly(ids) { selected = ids; renderList(); }
+const openGrades = new Set();   // 유닛 목록에서 펼친 등급
+function mergeGrade(gr) {   // 본진 안의 이 등급을 두 마리씩 모두 합침
+  let list; while ((list = units.filter(u => u.grade === gr && inBase(u))).length >= 2) doMerge(list[0], list[1], false);
+  renderList();
+}
 
 function followOrder(u, dt) {  // 직접 이동: 도착할 때까지는 싸우지 않고, 도착하면 명령을 풀고 자동 전투로 복귀
   moveTo(u, u.order.x, u.order.y, dt);
