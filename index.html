@@ -91,10 +91,10 @@ const CONFIG = {
     { count: 140, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
     { count: 100, pos: [ 870,  830], buildingHp:  7000, enemyMul: 9,    rewardMul: 6,   boss: { hp: 13500, atk:  270, reward:  400 } },
     { count: 100, pos: [ 430,  150], buildingHp: 24000, enemyMul: 18,   rewardMul: 15, boss: { hp: 31200, atk:  540, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { count: 270, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
+    { count: 300, pos: [1140,  510], buildingHp: 66000, enemyMul: 42,   rewardMul: 35, boss: { hp: 84000, atk: 1320, reward: 2500 } },
   ],
   finalBoss: { pos: [1040, 50], hp: 240000, atk: 3000, reward: 0 },
-  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, summonCap: 6 },  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
+  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, restDelay: 5, restRegen: 0.05, summonCap: 6 },   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 업그레이드 그룹 (grades[].units의 group 값과 이름이 같아야 함)
   groups: {
@@ -832,8 +832,9 @@ function step(dt) {
   for (const e of enemies) {
     e.cd = Math.max(0, e.cd - dt);
     if (e.boss) {  // 보스는 자기 자리 근처에 온 아군만 상대
-      if (e.regen && e.hp > 0 && playTime - (e.hitAt ?? -1e9) < CONFIG.boss.regenCombat) { const st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
-        e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt); }
+      const since = playTime - (e.hitAt ?? -1e9), st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
+      if (e.regen && e.hp > 0 && since < CONFIG.boss.regenCombat) e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt);   // 재생 특성: 맞는 동안
+      else if (e.hp > 0 && since > CONFIG.boss.restDelay) e.hp = Math.min(cap, e.hp + e.maxHp * CONFIG.boss.restRegen * dt);   // 모든 보스: 한동안 안 맞으면 눈금까지 회복
       if (e.summon && (e.summonT -= dt) <= 0) { if (enemies.filter(a => a.summoned).length < CONFIG.boss.summonCap) spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }   // 졸개 동시 수 제한 (필드 상한을 채워 일반 적이 안 나오던 문제)
       const t = nearest(e, units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius));
       if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
@@ -963,7 +964,7 @@ function draw() {
     ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
     if (e.boss) { ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2; ctx.stroke(); }
     hpBar(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 40 : 22, r + 8);
-    if (e.regen) { ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 20 + 40 * k, e.y - r - 8, 1, 4); }   // 재생 눈금
+    if (e.boss) { ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 20 + 40 * k, e.y - r - 8, 1, 4); }   // 회복 눈금 (모든 보스: 안 맞으면 다음 눈금까지 참)
     if (e.boss) { ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`[${e.trait.name}]`, e.x, e.y - r - 14); }
   }
   ctx.font = 'bold 10px system-ui';

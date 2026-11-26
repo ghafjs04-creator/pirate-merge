@@ -86,7 +86,7 @@ window.game = async (seed, cons, post = '', cond = null) => {
   // 5분마다 확인: 적을 다 잡은 뒤 지점·미네랄·유닛 수가 그대로면 '막힘'(사람이면 재시작 = 패배)으로 끝냄
   let r, prev = null;
   for (let i = 0; i < 24; i++) { r = w.eval('botRun(300)'); if (r.state !== 'play') break;
-    const key = w.eval(`(stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned))) ? stage + ':' + Math.round(mineral / 50) + ':' + units.length : null`);
+    const key = w.eval(`(stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned))) ? stage + ':' + Math.round(mineral / 50) + ':' + units.length + ':' + Math.round((enemies.find(e => e.boss && e.stage === stage) || {}).hp / 1000 || 0) : null`);
     if (key && key === prev) break; prev = key; }
   f.remove(); return r;
 };
