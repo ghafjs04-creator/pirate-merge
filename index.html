@@ -466,12 +466,14 @@ function frontSlots(fp, list) {
   const F = CONFIG.front.formation, [sx, sy] = curStage().pos, d = Math.hypot(sx - BX, sy - BY) || 1;
   const fx = (sx - BX) / d, fy = (sy - BY) / d, px = -fy, py = fx;   // 앞 방향, 옆 방향
   const byId = (a, b) => a.id - b.id, slots = new Map();
-  let row = 0;
+  let back = 0;
   for (const group of [list.filter(u => u.role === 'melee').sort(byId), list.filter(u => u.role !== 'melee').sort(byId)]) {
-    for (let k = 0; k < group.length; k += F.rowSize, row++) {
-      const n = Math.min(F.rowSize, group.length - k), back = row * F.gap;
-      for (let c = 0; c < n; c++) { const side = (c - (n - 1) / 2) * F.gap;
-        slots.set(group[k + c].id, [fp.x - fx * back + px * side, fp.y - fy * back + py * side]); }
+    for (let k = 0; k < group.length; k += F.rowSize) {
+      const n = Math.min(F.rowSize, group.length - k), row = group.slice(k, k + n);
+      const gap = Math.max(F.gap, 2 * Math.max(...row.map(radOf)) + 2);   // 큰(고등급) 유닛이 있는 줄은 간격을 넓힘 (겹쳐 보이던 문제)
+      for (let c = 0; c < n; c++) { const side = (c - (n - 1) / 2) * gap;
+        slots.set(row[c].id, [fp.x - fx * back + px * side, fp.y - fy * back + py * side]); }
+      back += gap;
     }
   }
   return slots;
@@ -498,7 +500,7 @@ function spawnBoss(i) { // i === FINAL 이면 최종 보스
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const radOf = o => o.body || 6;   // 겹침 반지름: 보스는 몸집, 나머지는 6
+const radOf = o => o.body || (o.id ? unitR(o) * 0.85 : 6);   // 겹침 반지름: 보스는 몸집, 유닛은 그려진 크기(등급이 높을수록 큼), 적은 6
 const reach = (a, t) => dist(a, t) - radOf(t) + 6;   // 사거리 판정 거리: 대상 몸 가장자리 기준(일반 대상은 예전과 같음). 보스 판정이 일반 유닛과 같아 근접 유닛이 6~13마리밖에 못 붙던 문제(플레이 피드백)
 function nearest(a, list) {
   let best = null, bd = Infinity;
@@ -509,7 +511,7 @@ function moveTo(a, x, y, dt) {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
   if (d < 1) return;
   const s = Math.min(d, a.speed * dt);
-  a.x += dx / d * s; a.y += dy / d * s;
+  a.x += dx / d * s; a.y += dy / d * s; a.face = Math.atan2(dy, dx);   // face: 그림에서 바라보는 방향
 }
 function fight(a, t, dt, color) {
   if (reach(a, t) > a.range) return moveTo(a, t.x, t.y, dt);
@@ -525,7 +527,9 @@ function fight(a, t, dt, color) {
   if (F && F.splash) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < F.splash.radius) { e.hp -= dmg * F.splash.mul; e.hitAt = playTime; }
   if (t.thorns && a.id) { a.hp -= dmg * t.thorns; a.hitAt = playTime; }   // 가시 보스: 아군에게 피해 반사
   a.cd = 1 / a.aps;
-  flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: 0.12, color });
+  a.face = Math.atan2(t.y - a.y, t.x - a.x);
+  const kind = a.id ? a.group : a.boss ? 'boss' : 'enemy';   // 공격 효과: 광역은 터지는 원, 전사는 베기, 저격은 밝은 선
+  flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: kind === 'splash' ? 0.25 : 0.12, t0: kind === 'splash' ? 0.25 : 0.12, color, kind, r: F && F.splash ? F.splash.radius : 0 });
 }
 
 const canMerge = (a, b) => a.grade === b.grade;   // 같은 등급끼리만 (계단 합성 이득을 없앰, CLAUDE.md)
@@ -857,12 +861,91 @@ function step(dt) {
 }
 
 const ctx = $('field').getContext('2d');
-$('field').width = $('field').height = V;
+const DPR = Math.min(2, window.devicePixelRatio || 1);   // 고해상도 화면에서 선명하게 (좌표 계산은 그대로 V 기준)
+$('field').width = $('field').height = V * DPR;
 function hpBar(a, color, w = 22, dy = 16, h = 4) {
   ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, h);
   ctx.fillStyle = color;   ctx.fillRect(a.x - w / 2, a.y - dy, w * Math.max(0, a.hp / a.maxHp), h);
 }
+// ===== 모델링: 캔버스 도형으로 그림 =====
+const unitR = u => 4.5 + u.grade * 0.95;   // 등급이 높을수록 크게 (9급 5.5 … 전설 15)
+function shape(kind, x, y, r, face = 0) {   // 기능별 몸 모양 경로
+  ctx.beginPath();
+  if (kind === 'warrior') {   // 방패
+    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.1);
+    ctx.quadraticCurveTo(x + r * 0.8, y + r * 0.8, x, y + r * 1.05); ctx.quadraticCurveTo(x - r * 0.8, y + r * 0.8, x - r, y + r * 0.1); ctx.closePath();
+  } else if (kind === 'splash') {   // 톱니 원 (폭발)
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? r * 0.78 : r * 1.05; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath();
+  } else {   // 저격: 바라보는 쪽을 향한 화살촉
+    const c = Math.cos(face), sn = Math.sin(face), P = (px, py) => ctx.lineTo(x + px * c - py * sn, y + px * sn + py * c);
+    P(r * 1.25, 0); P(-r * 0.8, r * 0.85); P(-r * 0.35, 0); P(-r * 0.8, -r * 0.85); ctx.closePath();
+  }
+}
+function drawShadow(x, y, r) { ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.35, 0, 0, 7); ctx.fill(); }
+function drawUnit(u, top) {
+  const g = CONFIG.grades[u.grade - 1], r = unitR(u), hi = u.grade >= 9;   // 1급 이상은 빛남
+  drawShadow(u.x, u.y, r);
+  if (hi) { ctx.save(); ctx.shadowColor = g.color; ctx.shadowBlur = u.grade === LEGEND ? 18 + 6 * Math.sin(playTime * 4) : 12; }
+  shape(u.group, u.x, u.y, r, u.face || 0);
+  ctx.fillStyle = g.color; ctx.fill();
+  if (hi) ctx.restore();
+  ctx.strokeStyle = '#000b'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (u.grade >= 4 || r >= 8) { ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(r * 0.95)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(g.mark, u.x, u.y + r * 0.33); }
+  return r;
+}
+function drawEnemy(e) {
+  if (e.boss) return drawBoss(e);
+  const r = e.summoned ? 5 : 6, f = e.face ?? Math.PI / 2, c = Math.cos(f), sn = Math.sin(f);
+  ctx.fillStyle = e.summoned ? '#8e44ad' : '#c62828'; ctx.beginPath();   // 앞이 뾰족한 가시 몸
+  for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, rr = k === 0 ? r * 1.6 : k % 2 ? r * 0.75 : r; ctx.lineTo(e.x + Math.cos(a) * rr * c - Math.sin(a) * rr * sn, e.y + Math.cos(a) * rr * sn + Math.sin(a) * rr * c); }
+  ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a0000'; ctx.lineWidth = 1; ctx.stroke();
+  if (e.hp < e.maxHp) hpBar(e, '#ff6b6b', 16, r + 7, 3);   // 다친 적만 체력바
+}
+function drawBoss(e) {
+  const r = e.body, t = playTime;
+  if (e.enr > 1) { ctx.fillStyle = `rgba(255,60,60,${Math.min(0.5, (e.enr - 1) * 0.5)})`; ctx.beginPath(); ctx.arc(e.x, e.y, r + 8 + 3 * Math.sin(t * 10), 0, 7); ctx.fill(); }   // 격앙: 붉은 기운
+  drawShadow(e.x, e.y, r);
+  ctx.fillStyle = e.final ? '#4a0072' : '#7b1fa2'; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#ffd54f'; ctx.beginPath();   // 뿔
+  for (const sgn of [-1, 1]) { ctx.moveTo(e.x + sgn * r * 0.45, e.y - r * 0.75); ctx.lineTo(e.x + sgn * r * 0.95, e.y - r * 1.45); ctx.lineTo(e.x + sgn * r * 0.85, e.y - r * 0.45); }
+  ctx.fill();
+  ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.arc(e.x - r * 0.35, e.y - r * 0.1, r * 0.14, 0, 7); ctx.arc(e.x + r * 0.35, e.y - r * 0.1, r * 0.14, 0, 7); ctx.fill();   // 눈
+  hpBar(e, '#d17bff', 56, r + 12, 6);
+  ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 28 + 56 * k, e.y - r - 12, 1, 6);   // 회복 눈금
+  ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`${e.final ? '최종 보스 ' : ''}[${e.trait.name}]`, e.x, e.y - r - 17);
+  if (e.enr > 1) { ctx.fillStyle = '#ff5252'; ctx.font = 'bold 11px system-ui'; ctx.fillText(`격앙 ×${e.enr.toFixed(1)}`, e.x, e.y + r + 16); }   // 오래 끌수록 세짐
+}
+function drawFort(x, y, w, h, color, label) {   // 성벽 모양 건물 (흉벽)
+  drawShadow(x, y, w / 2);
+  ctx.fillStyle = color; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  const n = 4, cw = w / (n * 2 - 1);
+  for (let k = 0; k < n; k++) ctx.fillRect(x - w / 2 + k * cw * 2, y - h / 2 - cw, cw, cw);
+  ctx.strokeStyle = '#0008'; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = '#0006'; ctx.fillRect(x - w * 0.14, y + h / 2 - h * 0.4, w * 0.28, h * 0.4);   // 문
+  if (label != null) { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, y - 1); }
+}
+function drawEffects() {
+  for (const f of flashes) {
+    const a = f.t / (f.t0 || 0.12);
+    if (f.kind === 'splash') {   // 날아가는 탄 + 터지는 원
+      ctx.strokeStyle = `rgba(255,183,77,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x2, f.y2, f.r * (1.1 - a * 0.6), 0, 7); ctx.stroke();
+      if (a > 0.6) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(f.x1 + (f.x2 - f.x1) * (1 - (a - 0.6) / 0.4), f.y1 + (f.y2 - f.y1) * (1 - (a - 0.6) / 0.4), 2.5, 0, 7); ctx.fill(); }
+    } else if (f.kind === 'warrior') {   // 베기
+      const ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1);
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(f.x1, f.y1, 12, ang - 0.9, ang + 0.9); ctx.stroke();
+    } else if (f.kind === 'sniper') {   // 밝은 선 + 맞은 점
+      ctx.strokeStyle = `rgba(128,222,234,${a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(f.x2, f.y2, 3, 0, 7); ctx.fill();
+    } else {
+      ctx.strokeStyle = f.color; ctx.globalAlpha = a; ctx.lineWidth = f.kind === 'boss' ? 4 : 1.5;
+      ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+}
 function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, V, V);
   ctx.save(); ctx.translate(-cam.x, -cam.y);   // 여기부터 월드 좌표
   // 진행 경로
@@ -887,15 +970,15 @@ function draw() {
   }
   ctx.fillStyle = zoneLosing ? '#ff4f4f44' : '#4f8cff22'; ctx.beginPath(); ctx.arc(BX, BY, B.regen.radius, 0, 7); ctx.fill();   // 회복 구역 (열세면 빨강)
   ctx.strokeStyle = '#4f8cff66'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(BX, BY, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);   // 대기 중 방어 범위
-  ctx.fillStyle = base.hp > 0 ? '#4f8cff' : '#33415c'; ctx.fillRect(BX - 14, BY - 14, 28, 28);
-  hpBar(base, '#4f8cff', 36, 24);
+  drawFort(BX, BY, 34, 26, base.hp > 0 ? '#4f8cff' : '#33415c', null);   // 기지: 파란 성
+  if (base.hp > 0) { ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(BX, BY - 22); ctx.lineTo(BX, BY - 36); ctx.stroke(); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.moveTo(BX, BY - 36); ctx.lineTo(BX + 11, BY - 32); ctx.lineTo(BX, BY - 28); ctx.fill(); }   // 깃발
+  hpBar(base, '#4f8cff', 40, 32, 5);
   // 스폰 건물
   ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
   buildings.forEach((b, i) => {
     if (b.hp <= 0) { ctx.strokeStyle = '#555'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x - 10, b.y - 10); ctx.lineTo(b.x + 10, b.y + 10); ctx.moveTo(b.x + 10, b.y - 10); ctx.lineTo(b.x - 10, b.y + 10); ctx.stroke(); return; }
-    ctx.fillStyle = i === stage ? '#e5484d' : '#5a5f6b'; ctx.fillRect(b.x - 13, b.y - 13, 26, 26);
-    ctx.fillStyle = '#fff'; ctx.fillText(i + 1, b.x, b.y + 4);
-    if (i === stage) hpBar(b, '#e5484d', 36, 22);
+    drawFort(b.x, b.y, 30, 24, i === stage ? '#b3261e' : '#5a5f6b', i + 1);   // 적 지점: 붉은 성채 (아직 차례가 아니면 회색)
+    if (i === stage) hpBar(b, '#e5484d', 40, 26, 5);
   });
   ctx.font = 'bold 11px system-ui';
   // 전설 상점: 주황 집 모양
@@ -903,38 +986,22 @@ function draw() {
   ctx.lineTo(shop.x - 14, shop.y + 12); ctx.lineTo(shop.x - 14, shop.y - 4); ctx.fill();
   ctx.fillStyle = '#ffcc80'; ctx.fillText('전설 상점', shop.x, shop.y + 28);
   if (stage < FINAL) { ctx.strokeStyle = '#7a4a9a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...CONFIG.finalBoss.pos, 18, 0, 7); ctx.stroke(); }
-  for (const f of flashes) {
-    ctx.strokeStyle = f.color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-  }
-  for (const e of enemies) {
-    const r = e.boss ? e.body : 7;
-    ctx.fillStyle = e.final ? '#4a0072' : e.boss ? '#8e24aa' : '#c62828';
-    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
-    if (e.boss) { ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2; ctx.stroke(); }
-    hpBar(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 40 : 22, r + 8);
-    if (e.boss && e.enr > 1) { ctx.save(); ctx.fillStyle = '#ff5252'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`격앙 ×${e.enr.toFixed(1)}`, e.x, e.y + r + 14); ctx.restore(); }   // 오래 끌수록 세짐
-    if (e.boss) { ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 20 + 40 * k, e.y - r - 8, 1, 4); }   // 회복 눈금 (모든 보스: 안 맞으면 다음 눈금까지 참)
-    if (e.boss) { ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`[${e.trait.name}]`, e.x, e.y - r - 14); }
-  }
+  drawEffects();
+  for (const e of enemies) if (!e.boss) drawEnemy(e);
+  for (const e of enemies) if (e.boss) drawEnemy(e);   // 보스는 위에
   ctx.font = 'bold 10px system-ui';
   const VT = B.vital, top = topGrade(), byGrade = [...units].sort((a, b) => a.grade - b.grade);   // 고등급을 나중에(위에) 그림
   for (const u of byGrade) {
-    const c = CONFIG.grades[u.grade - 1].color, r = 6 + u.grade * 0.5;
-    ctx.fillStyle = c; ctx.strokeStyle = CONFIG.groups[u.group].color; ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (u.role === 'melee') ctx.arc(u.x, u.y, r, 0, 7); else ctx.rect(u.x - r, u.y - r, r * 2, r * 2);   // 원거리는 네모
-    ctx.fill(); ctx.stroke();   // 테두리 색 = 업그레이드 그룹
-    if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    const r = drawUnit(u, top);
+    if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if (u.healing) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, r + 3, 0, 7); ctx.stroke(); }
-    if (u.retreat) { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }   // 자동으로 빠지는 중
+    if (u.retreat) { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }   // 자동으로 빠지는 중
     if (u.order) { ctx.strokeStyle = '#ffeb3b66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.order.x, u.order.y); ctx.stroke(); }
     if (isVital(u, top) && u.hp < u.maxHp * VT.below) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, r + 8 + 2 * Math.sin(playTime * 8), 0, 7); ctx.stroke(); }   // 위험
-    ctx.fillStyle = '#000'; ctx.fillText(CONFIG.grades[u.grade - 1].mark, u.x, u.y + 3.5);
   }
-  for (const u of byGrade) {   // 체력바는 몸통 위에, 주요 유닛은 크게
-    const c = CONFIG.grades[u.grade - 1].color, big = isVital(u, top);
-    hpBar(u, c, big ? 34 : 22, big ? 22 : 16, big ? 6 : 4);
+  for (const u of byGrade) {   // 체력바: 다친 유닛과 주요 유닛만 (가득 찬 막대 수십 개가 화면을 덮던 문제)
+    const big = isVital(u, top);
+    if (big || u.hp < u.maxHp) hpBar(u, u.hp < u.maxHp * 0.35 ? '#ff5252' : '#66bb6a', big ? 34 : 18, unitR(u) + (big ? 10 : 7), big ? 5 : 3);
   }
   if (drag && drag.moved && drag.box) {
     ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
