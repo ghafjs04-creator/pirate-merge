@@ -118,24 +118,7 @@ const CONFIG = {
 
   // ===== 로그라이크 =====
   // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
-  // 시작 조건 카드: 시작 화면에서 시드로 정해진 3장(종류별 1장씩) 중 1장 선택. type = safe | balanced | gamble
-  conditionTypes: {
-    safe:     { label: '안정형', color: '#81c784' },   // 작은 장점
-    balanced: { label: '균형형', color: '#64b5f6' },   // 장점 + 단점
-    gamble:   { label: '도박형', color: '#ff8a65' },   // 큰 단점 + 큰 장점
-  },
-  conditions: [
-    { type: 'safe', name: '비상금',      desc: '시작 미네랄 +80', apply: g => g.mineral(80) },
-    { type: 'safe', name: '숙련 조교',   desc: '보병 공격 +1', apply: g => g.up('infantry', 'atk') },
-    { type: 'safe', name: '튼튼한 성벽', desc: '기지 최대 체력 +500', apply: g => { g.base.maxHp += 500; g.base.hp = g.base.maxHp; } },
-    { type: 'gamble', name: '배수의 진', desc: '기지 체력 ×0.3, 모든 그룹 공격 +3', apply: g => {
-        g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.3); Object.keys(g.cfg.groups).forEach(k => g.up(k, 'atk', 3)); } },
-    { type: 'balanced', name: '정예 출신',   desc: '8급 유닛 4마리로 시작, 시작 미네랄 0', apply: g => { for (let i = 0; i < 4; i++) g.unit(2); g.mineral(-g.cfg.startMineral); } },   // 예전 '8급 2마리, 시민 +5'는 7단계 0/60(시민 값 +50%가 너무 큼)
-    { type: 'balanced', name: '허약한 기지', desc: '기지 체력 ×0.6, 본진 회복량 ×2', apply: g => { g.base.maxHp = g.base.hp = Math.round(g.base.maxHp * 0.6); g.cfg.battle.regen.perSec *= 2; } },
-    { type: 'balanced', name: '철의 군단',   desc: '기계 공격·방어 +1, 포션 가격 ×1.5', apply: g => { g.up('mech', 'atk'); g.up('mech', 'def'); g.cfg.potion.baseCost *= 1.5; } },
-    { type: 'balanced', name: '사나운 땅',   desc: '적 이동속도 ×1.3, 보스 처치 보상 ×1.5', apply: g => {
-        g.cfg.enemy.speed *= 1.3; g.cfg.stages.forEach(s => { s.boss.reward = Math.round(s.boss.reward * 1.5); }); } },
-  ],
+  // 시작 조건 카드는 뺐다(사용자 결정): 남은 조건이 기준선과 거의 차이가 없어 고를 이유가 약했고, 도박형이 1장뿐이었음
   // 난이도 단계: 0단계는 제약 없음, k단계는 아래 목록의 앞에서 k개를 켬(위로 갈수록 쉬운 제약). mult = 점수 배율에 더해지는 값
   // 점수 = scoreBase × (1 + 켠 제약 mult 합). 클리어 시간은 점수에 안 들어감 (타임어택 없음, 경쟁은 난이도별 연승 기록)
   scoreBase: 100,
@@ -235,9 +218,7 @@ const CONFIG = {
   .overlay h1 { margin: 0; font-size: 40px; }
   .overlay p { margin: 0; white-space: pre-line; color: var(--muted); }
   .overlay input { background:#262a34; color:var(--text); border:1px solid #3a3f4b; border-radius:6px; padding:6px 8px; font-size:16px; width: 9em; text-transform: uppercase; }
-  .cond { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 420px; }
-  .cond li { background: var(--panel); border-radius: 8px; padding: 8px 12px; text-align: left; }
-  .cond small, #runBox small { color: var(--muted); }
+  #runBox small { color: var(--muted); }
   .cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   .cards button { width: min(220px, 100%); background: var(--panel); border: 1px solid #ffd54f; text-align: left; display: grid; gap: 4px; padding: 12px; }
   .cards button small { color: var(--muted); }
@@ -319,7 +300,7 @@ const CONFIG = {
   </section>
   <section id="runBox">
     <h2>이번 판 · 시드 <span id="seedShow">-</span></h2>
-    <h3>시작 조건 · 제약</h3><ul id="condList"></ul>
+    <h3>제약</h3><ul id="condList"></ul>
     <h3>보스 특성</h3><ul id="traitList"></ul>
     <h3>강화 카드</h3><ol id="cardList"></ol>
   </section>
@@ -333,9 +314,6 @@ const CONFIG = {
   <div><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
   <p>이번 판 보스 특성 (시드로 정해짐)</p>
   <ul id="preTraits" class="preTraits"></ul>
-  <p>시작 조건 카드 1장을 고르세요</p>
-  <div id="condCards" class="cards"></div>
-  <button id="condReroll" class="sub">다시 뽑기 (1회)</button>
   <p>난이도 단계 — 단계마다 제약이 하나씩 늘어요</p>
   <div id="levels" class="levels"></div>
   <div id="constraints" class="cons"></div>
@@ -658,7 +636,7 @@ function endGame(win) {
   $('pick').hidden = true;
   $('overTitle').textContent = win ? '클리어!' : '게임오버';
   const cons = run.constraints.map(c => c.name);
-  let text = `시드 ${run.seed} · 난이도 ${run.level}단계 · ${fmtTime(playTime)} · 처치 ${kills}\n시작 조건: ${run.conditions[0].name}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
+  let text = `시드 ${run.seed} · 난이도 ${run.level}단계 · ${fmtTime(playTime)} · 처치 ${kills}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
   const st = recordResult(run.level, win);
   if (!st.saved) text += '\n(이 브라우저에서는 연승·기록을 저장할 수 없어요)';
   else text += win ? `\n${run.level}단계 ${st.cur}연승! (최고 ${st.best}연승)` : `\n${run.level}단계 연승이 끊겼어요 (최고 ${st.best}연승)`;
@@ -666,7 +644,7 @@ function endGame(win) {
     const score = Math.round(CONFIG.scoreBase * run.mult), best = loadBest();
     text += `\n점수 ${score}`;
     if (!best || score > best.score) {
-      const rec = { score, level: run.level, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, condition: run.conditions[0].name, cards: run.cards.map(c => c.name) };
+      const rec = { score, level: run.level, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, cards: run.cards.map(c => c.name) };
       if (saveJson(BEST_KEY, rec)) text += '\n🏆 새 최고 기록!';
     } else text += `\n최고 기록: ${best.score}점 (${best.level}단계, 시드 ${best.seed})`;
   }
@@ -691,23 +669,7 @@ function shuffle(arr, rng) {
 }
 const newSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
-// 시작 조건 카드 3장 (안정/균형/도박 1장씩). rerolls번째 뽑기까지 같은 시드 흐름으로 굴려서, 같은 시드면 다시 뽑기 결과도 같음
-function condOffer(seed, rerolls) {
-  const rng = rngFor(seed, 'cond'), used = [];
-  let offer;
-  for (let k = 0; k <= rerolls; k++) {
-    offer = Object.keys(CONFIG.conditionTypes).map(type => {
-      const all = CONFIG.conditions.filter(c => c.type === type), fresh = all.filter(c => !used.includes(c));
-      const pool = fresh.length ? fresh : all;   // 다시 뽑을 땐 가능하면 앞에서 본 카드 제외
-      return pool[Math.floor(rng() * pool.length)];
-    });
-    offer = shuffle(offer, rng);
-    used.push(...offer);
-  }
-  return offer;
-}
-
-function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (시작 조건 카드는 condOffer, 보상 카드는 cardRng, 판 안의 운은 rngs)
+function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤트 오브젝트 (보상 카드는 cardRng, 판 안의 운은 rngs)
   const rt = rngFor(seed, 'trait'), re = rngFor(seed, 'event'), P = CONFIG.eventPool;
   const traits = Array.from({ length: FINAL + 1 }, () => CONFIG.bossTraits[Math.floor(rt() * CONFIG.bossTraits.length)]);
   const count = P.count[0] + Math.floor(re() * (P.count[1] - P.count[0] + 1));
@@ -727,15 +689,15 @@ function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성, 이벤�
 
 const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
 const levelCons = lv => CONFIG.constraints.slice(0, lv);
-function startRun(seed, cond, level) {
+function startRun(seed, level) {
   const r = rollRun(seed), cons = levelCons(level);
-  run = { seed, level, conditions: [cond], constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
+  run = { seed, level, constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [] };
   saveJson(PENDING_KEY, level);
   events = r.events;
   cardRng = rngFor(seed, 'cards');
   rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
-  for (const c of [cond, ...cons]) c.apply(G);
-  buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 조건·제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
+  for (const c of cons) c.apply(G);
+  buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);
   $('start').hidden = true;
   state = 'play';
@@ -763,8 +725,7 @@ function showPick() {
 
 function renderRun() {
   $('seedShow').textContent = run.seed;
-  $('condList').innerHTML = run.conditions.map(c => `<li><b>${c.name}</b> <small>${CONFIG.conditionTypes[c.type].label} · ${c.desc}</small></li>`).join('')
-    + run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
+  $('condList').innerHTML = run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
     + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
@@ -1290,8 +1251,6 @@ for (const g of Object.keys(CONFIG.groups)) {
 CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u.group], 'unknown group', u.name)));
 console.assert(CONFIG.eventPool.names.length >= CONFIG.eventPool.count[1], 'eventPool: names fewer than max count');
 console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
-Object.keys(CONFIG.conditionTypes).forEach(t => console.assert(CONFIG.conditions.some(c => c.type === t), 'no start condition of type', t));
-console.assert(JSON.stringify(condOffer('TEST', 1).map(c => c.name)) === JSON.stringify(condOffer('TEST', 1).map(c => c.name)), 'condition offer not deterministic');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
 console.assert(JSON.stringify(r1) === JSON.stringify(r2) && r1.events.length >= CONFIG.eventPool.count[0], 'seed not deterministic or events missing');
 
@@ -1302,9 +1261,9 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
 });
 STAGES.forEach((s, i) => console.assert(s.count > 0, 'stage enemy count', i + 1));
 console.assert(CONFIG.supply.cap > 0, 'supply config');
-// 시작 화면: 시드 → 시작 조건 카드 3장 중 1장 선택 (다시 뽑기 1회), 난이도 단계 선택
+// 시작 화면: 시드(보스 특성 공개) → 난이도 단계 선택
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-const pre = { seed: '', rerolls: 0, chosen: null, level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
+const pre = { seed: '', level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
 for (let lv = 0; lv <= CONFIG.constraints.length; lv++) {
   const b = document.createElement('button');
   b.className = 'sub'; b.textContent = lv; b.dataset.lv = lv;
@@ -1315,18 +1274,6 @@ function renderStart() {
   pre.seed = cleanSeed($('seedIn').value) || '0';
   const traits = rollRun(pre.seed).traits, where = i => i === FINAL ? '최종' : `${i + 1}번`;
   $('preTraits').innerHTML = traits.map((t, i) => `<li>${where(i)} <b>[${t.name}]</b> <small>${t.desc}</small></li>`).join('');
-  const box = $('condCards');
-  box.innerHTML = '';
-  for (const c of condOffer(pre.seed, pre.rerolls)) {
-    const t = CONFIG.conditionTypes[c.type], b = document.createElement('button');
-    b.innerHTML = `<small style="color:${t.color}">${t.label}</small><b>${c.name}</b><small>${c.desc}</small>`;
-    if (c === pre.chosen) b.className = 'on';
-    b.onclick = () => { pre.chosen = c; renderStart(); };
-    box.appendChild(b);
-  }
-  $('condReroll').disabled = pre.rerolls > 0;
-  $('go').disabled = !pre.chosen;
-  $('go').textContent = pre.chosen ? '시작' : '시작 조건을 고르세요';
   [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.lv === pre.level));
   const cons = levelCons(pre.level), st = streakOf(pre.level);
   $('constraints').innerHTML = cons.map((c, i) => `<label${i === pre.level - 1 ? ' class="new"' : ''}><span><b>${c.name}</b> <small>${c.desc}</small></span></label>`).join('')
@@ -1334,10 +1281,9 @@ function renderStart() {
   $('multText').textContent = `${pre.level}단계 · 클리어 점수 ${Math.round(CONFIG.scoreBase * scoreMult(cons))} · 연승 ${st.cur} (최고 ${st.best})`;
 }
 $('seedIn').value = newSeed();
-$('seedIn').oninput = () => { pre.rerolls = 0; pre.chosen = null; renderStart(); };   // 시드가 바뀌면 다시 뽑기도 초기화
+$('seedIn').oninput = () => { renderStart(); };
 $('newSeed').onclick = () => { $('seedIn').value = newSeed(); $('seedIn').oninput(); };
-$('condReroll').onclick = () => { pre.rerolls = 1; pre.chosen = null; renderStart(); };
-$('go').onclick = () => { if (pre.chosen) startRun(pre.seed, pre.chosen, pre.level); };
+$('go').onclick = () => startRun(pre.seed, pre.level);
 const best = loadBest();
 $('bestText').textContent = best ? `최고 기록: ${best.score}점 · ${best.level}단계 · 시드 ${best.seed}` : '';
 renderStart();
