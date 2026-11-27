@@ -262,6 +262,9 @@ applyStatGrowth();
   #upBox { grid-area: up; }
   .uprow { display:grid; grid-template-columns: 1fr auto auto; gap:6px; align-items:center; margin-bottom:6px; }
   .uprow button { padding:6px 10px; font-size:13px; font-variant-numeric: tabular-nums; }
+  .uprow .upfx { grid-column: 1 / -1; font-size:12px; color:#aab; margin-top:-2px; }
+  .st { font-variant-numeric: tabular-nums; color:#cfd3dc; }
+  .st .up { color:#7ee787; font-weight:600; }
   #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 5;
            background:#2b2f3a; border:1px solid #ffd54f; color:var(--text); padding:10px 16px; border-radius:10px; max-width: calc(100% - 32px); }
   #toast[hidden] { display: none; }
@@ -435,6 +438,16 @@ function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇�
 }
 
 const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
+const upFxText = g => {   // 업그레이드 효과를 글로 (공격 +%, 받는 피해 -%)
+  const a = 1 + CONFIG.upgrades.atkPerLevel * levels[g].atk, d = 1 + CONFIG.upgrades.defPerLevel * levels[g].def;
+  return `공격 +${Math.round((a - 1) * 100)}% · 받는 피해 −${Math.round((1 - 1 / d) * 100)}% (버티는 체력 ×${d.toFixed(1)})`;
+};
+function statHtml(u) {   // 기본 + 업그레이드 추가분. 방어는 받는 피해를 나누므로 '버티는 체력'으로 보여 줌
+  const R = v => v < 20 ? +v.toFixed(1) : Math.round(v);   // 낮은 등급은 소수 한 자리
+  const am = upMul(u, 'atk'), dm = upMul(u, 'def'), atk = R(u.atk), hp = R(u.maxHp);
+  const ab = R(u.atk * (am - 1)), hb = R(u.maxHp * (dm - 1));
+  return `<span class="st" title="공격력 기본${ab ? ' + 공격 업그레이드' : ''} · 체력 기본${hb ? ' + 방어 업그레이드로 늘어난 버티는 체력(받는 피해가 줄어든 만큼)' : ''}">⚔ ${atk}${ab ? `<span class="up">+${ab}</span>` : ''} · ❤ ${hp}${hb ? `<span class="up">+${hb}</span>` : ''}</span>`;
+}
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
 const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
 const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
@@ -1112,6 +1125,7 @@ function renderHud() {
     b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${upCost(lv)})`}`;
     b.disabled = max || mineral < upCost(lv) || state !== 'play';
   }
+  for (const d of $('ups').querySelectorAll('[data-fx]')) d.textContent = upFxText(d.dataset.fx);
 }
 
 function renderList() {
@@ -1146,7 +1160,7 @@ function renderList() {
     for (const u of list) {
       if (!openGrades.has(gr) && !selected.includes(u.id) && !isVital(u, top)) continue;
       const li = document.createElement('li'), grp = CONFIG.groups[u.group];
-      li.innerHTML = `${grp.icon} <b>${g.name}</b> · ${u.name} <small>${grp.label} · ${CONFIG.roles[u.role].label}</small><span class="hp"><i></i></span>`;
+      li.innerHTML = `${grp.icon} <b>${g.name}</b> · ${u.name} <small>${grp.label} · ${CONFIG.roles[u.role].label}</small> <small>${statHtml(u)}</small><span class="hp"><i></i></span>`;
       li.dataset.id = u.id; li.style.color = g.color; li.style.borderLeft = `4px solid ${grp.color}`;
       li.className = 'child' + (selected.includes(u.id) ? ' sel' : '');
       li.onclick = () => toggleSelect(u.id);
@@ -1200,7 +1214,7 @@ $('potion').onclick = () => {
 for (const [g, info] of Object.entries(CONFIG.groups)) {
   const row = document.createElement('div');
   row.className = 'uprow';
-  row.innerHTML = `<span style="color:${info.color}">${info.icon} ${info.label}</span><button data-g="${g}" data-k="atk"></button><button data-g="${g}" data-k="def"></button>`;
+  row.innerHTML = `<span style="color:${info.color}">${info.icon} ${info.label}</span><button data-g="${g}" data-k="atk"></button><button data-g="${g}" data-k="def"></button><div class="upfx" data-fx="${g}"></div>`;
   $('ups').appendChild(row);
 }
 $('ups').onclick = e => {
@@ -1209,6 +1223,7 @@ $('ups').onclick = e => {
   const L = levels[b.dataset.g], k = b.dataset.k, c = upCost(L[k]);
   if (mineral < c || L[k] >= CONFIG.upgrades.maxLevel) return;
   mineral -= c; L[k]++;
+  renderList();   // 유닛 목록의 공격·체력 보너스도 바로 갱신
 };
 
 const clampF = v => Math.min(W - 6, Math.max(6, v));
