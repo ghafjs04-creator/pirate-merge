@@ -112,7 +112,7 @@ const CONFIG = {
     costGrowth: 2,        // 레벨마다 비용 ×2. 한 줄 최대까지 약 8,200으로 예전(40부터 ×1.6, 약 7,300)과 비슷해 후반은 그대로
     maxLevel: 10,
   },
-  potion: { baseCost: 60, costGrowth: 1.3, cooldown: 20 },  // 전체 회복 포션: 쓸 때마다 가격 ×1.3, 재사용 대기 20초
+  potion: { perReward: 15, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 30/60/72/180/420, 어느 지점이든 일반 적 약 25~35마리 값). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
 
   // ===== 로그라이크 =====
   // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
@@ -122,7 +122,7 @@ const CONFIG = {
   scoreBase: 100,
   // 전투 제약은 한때 +10%까지 약하게 했다가(봇 기준 7단계를 맞추려고) 사람에겐 7단계도 너무 쉬워서(플레이 피드백) 원래 세기로 되돌림. 절대 난이도는 사람 플레이로 맞춤
   constraints: [
-    { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.baseCost *= 2; } },
+    { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.perReward *= 2; } },
     { name: '비싼 훈련',   desc: '업그레이드 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.upgrades.baseCost *= 1.5; } },   // 좁은 땅(인구 -5) 대체: 인구를 늘리고 줄이는 효과는 모두 뺌(사용자 결정)
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
@@ -141,7 +141,7 @@ const CONFIG = {
     { name: '전군 정비',     desc: '모든 기능 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
-    { name: '약초 재배',     desc: '포션 기본 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.baseCost *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
+    { name: '약초 재배',     desc: '포션 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.perReward *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
     { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
@@ -307,7 +307,7 @@ applyStatGrowth();
         <label title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
       </div>
       <div class="grp"><span class="gl">기타</span>
-        <button id="potion" title="모든 유닛의 체력을 회복해요. 쓸 때마다 비싸지고 잠깐 기다려야 해요">회복 포션</button>
+        <button id="potion" title="모든 유닛의 체력을 회복해요. 가격은 지금 지점의 처치 보상에 비례하고, 쓰면 잠깐 기다려야 해요">회복 포션</button>
         <button id="quit" class="sub" title="이번 판을 패배로 기록하고 처음으로. 3초 안에 두 번 눌러야 해요">재시작</button>
       </div>
     </div>
@@ -449,7 +449,7 @@ function statHtml(u) {   // 기본 + 업그레이드 추가분. 방어는 받는
   return `<span class="st" title="공격력 기본${ab ? ' + 공격 업그레이드' : ''} · 체력 기본${hb ? ' + 방어 업그레이드로 늘어난 버티는 체력(받는 피해가 줄어든 만큼)' : ''}">⚔ ${atk}${ab ? `<span class="up">+${ab}</span>` : ''} · ❤ ${hp}${hb ? `<span class="up">+${hb}</span>` : ''}</span>`;
 }
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
-const potionCost = () => Math.round(CONFIG.potion.baseCost * CONFIG.potion.costGrowth ** potionUses);
+const potionCost = () => Math.round(CONFIG.potion.perReward * curStage().rewardMul);   // 지점 수입에 맞춘 가격 (최종 보스 단계는 5번 기준)
 const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
 const canSpawn = () => units.length < popCap() && state === 'play';
 
