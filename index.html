@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>유닛 합성</title>
+<title>해적 키우기</title>
 <script>
+const DEV_UI = new URL(document.baseURI).searchParams.get('dev') === '1';
+document.documentElement.classList.toggle('simple', !DEV_UI);
+
 // ===== 설정: 여기 숫자만 고치면 됩니다 =====
 const CONFIG = {
   // 기본 난이도: 일반 적·보스·최종 보스의 체력·공격과 건물 체력에 곱함(판 시작 때, 제약보다 먼저). 모든 단계를 함께 올리고 내리는 손잡이
@@ -162,7 +165,7 @@ const CONFIG = {
   ],
   battle: {
     size: 1200,           // 전장(월드) 크기(px)
-    view: 600,            // 화면에 한 번에 보이는 크기(px). size보다 작으면 카메라/미니맵으로 이동
+    view: 600,            // 개발용 카메라에 한 번에 보이는 크기(px)
     base: [80, 1120],     // 아군 기지 (왼쪽 아래)
     baseHp: 2000,         // 기지 체력
     guardRadius: 160,     // 대기 중일 때 기지에서 이 거리 안의 적만 공격
@@ -271,15 +274,107 @@ applyStatGrowth();
   #incomeStats { position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 6; background: #000c; color: #cfd3dc;
                  font: 12px/1.5 ui-monospace, monospace; padding: 8px 10px; border-radius: 8px; white-space: pre; pointer-events: none; }
   #incomeStats[hidden] { display: none; }
+
+  .simple [data-dev] { display: none; }
+  main[hidden] { display: none; }
+  .simple body { background: #0d151b; }
+  .simple main {
+    max-width: 1180px;
+    grid-template-columns: minmax(0, 1fr) clamp(190px, 22%, 242px);
+    grid-template-areas: "head head" "field roster";
+    padding: clamp(12px, 3vw, 24px); gap: 12px;
+  }
+  .simple header {
+    display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+    grid-template-areas: "mineral buy attack hold merge-toggle"; gap: 8px; align-items: center;
+    background: #17242b; border: 1px solid #30434a; border-radius: 12px; padding: 10px;
+  }
+  .simple .topline, .simple .ctl, .simple .grp:not([data-dev]) { display: contents; }
+  .simple .res { grid-area: mineral; padding-inline: 8px; color: #bdcdd0; font-size: 14px; }
+  .simple #mineral { color: #ffdda0; margin-inline-start: 4px; }
+  .simple #buy { grid-area: buy; background: #f1c476; color: #21190d; font-weight: 700; }
+  .simple #attack { grid-area: attack; }
+  .simple #hold { grid-area: hold; }
+  .simple header button { background: #27383e; min-height: 44px; white-space: nowrap; }
+  .simple #attack.on { background: #a33d3b; }
+  .simple button.mode.on#hold { background: #306061; }
+  .simple .auto-toggle {
+    grid-area: merge-toggle; justify-self: center; min-height: 44px; padding-inline: 8px;
+    white-space: nowrap; cursor: pointer;
+  }
+  .simple #autoOn { width: 17px; height: 17px; margin: 0 5px 0 0; accent-color: #f1c476; }
+  #roster { grid-area: roster; background: #17242b; border: 1px solid #30434a; border-radius: 12px; }
+  #roster[hidden], #bossProgress[hidden] { display: none; }
+  #roster h2 { display: flex; justify-content: space-between; align-items: center; }
+  #rosterCount { color: #bfcdd1; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #rosterEmpty { margin: 8px 0 2px; color: #bfcdd1; font-size: 13px; }
+  #rosterList {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0;
+    padding: 0; list-style: none; max-height: min(475px, 58svh); overflow-y: auto;
+  }
+  .roster-member {
+    display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px;
+    padding: 3px 6px; background: #101a20; border-radius: 7px;
+  }
+  .roster-portrait { display: block; width: 34px; height: 34px; flex: none; }
+  .roster-member b { color: color-mix(in srgb, var(--grade-color), white 45%); }
+  .roster-member span { font-size: 14px; }
+  .simple #fieldBox { position: relative; padding: 0; background: transparent; }
+  .simple #field { display: block; aspect-ratio: auto; height: auto; cursor: default; touch-action: auto; border: 1px solid #30434a; border-radius: 12px; }
+  #bossProgress {
+    position: absolute; right: clamp(5px, 2vw, 14px); bottom: clamp(5px, 2vw, 14px);
+    padding: 6px 8px 8px; border: 1px solid #63756d; border-radius: 9px;
+    background: #101c20ee; color: #f5e9cd; text-align: center;
+  }
+  #bossCaption { margin: 0 0 5px; font-size: 12px; font-weight: 700; }
+  #bossTrack { display: flex; align-items: center; gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .boss-token {
+    position: relative; isolation: isolate; display: grid; place-items: center;
+    width: clamp(20px, 4vw, 30px); aspect-ratio: 1; color: #c0c9c5;
+    font-size: clamp(10px, 2vw, 13px); font-weight: 750;
+  }
+  .boss-token::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: #314344;
+    clip-path: polygon(0 11%, 50% 4%, 100% 11%, 92% 71%, 50% 100%, 8% 71%);
+  }
+  .boss-token.cleared::before { background: #3d6956; }
+  .boss-token[aria-current] { color: #271b0d; }
+  .boss-token[aria-current]::before { background: #ffd58d; }
+  .boss-token:last-child::before {
+    clip-path: polygon(0 4%, 25% 24%, 50% 0, 75% 24%, 100% 4%, 89% 75%, 50% 100%, 11% 75%);
+  }
+  .simple #start, .simple #over {
+    background: radial-gradient(ellipse at 50% 45%, #203c40 0, #14252b 45%, #0b141a 85%);
+    gap: 26px;
+  }
+  .simple .overlay h1 { color: #f6e3ba; font-size: clamp(42px, 9vw, 80px); line-height: 1.12; }
+  .simple #go, .simple #restart {
+    min-width: 164px; min-height: 48px; background: #f1c476; color: #21190d;
+    font-weight: 750; border-radius: 8px;
+  }
+  .simple button:focus-visible, .simple input:focus-visible { outline: 2px solid #f6e3ba; outline-offset: 3px; }
+  @media (max-width: 760px) {
+    .simple main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "field" "roster"; }
+    #rosterList { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); max-height: 154px; }
+  }
+  @media (max-width: 600px) {
+    .simple header {
+      grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+      grid-template-areas: "mineral merge-toggle merge-toggle" "buy attack hold";
+    }
+    .simple .auto-toggle { justify-self: end; }
+    .simple header button { padding-inline: 4px; font-size: 14px; }
+    .simple .res { white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
-<main>
+<main id="game" hidden>
   <header>
     <div class="topline">
-      <span class="res" title="적을 잡으면 들어와요. 시민 뽑기, 업그레이드, 포션에 써요">💎 미네랄 <span id="mineral">0</span></span>
-      <span class="res" title="동시에 가질 수 있는 유닛 수. 차면 합성해서 자리를 비워요">👥 유닛 <b id="pop"></b></span>
-      <span class="chips">
+      <span class="res">미네랄 <span id="mineral">0</span></span>
+      <span class="res" data-dev title="동시에 가질 수 있는 유닛 수. 차면 합성해서 자리를 비워요">👥 유닛 <b id="pop"></b></span>
+      <span class="chips" data-dev>
         <span class="chip" title="지점 5곳을 차례로 부수고 최종 보스를 잡으면 클리어">📍 지점 <b id="stage"></b></span>
         <span class="chip" title="지금 지점의 적 건물. 부수면 다음 지점으로 넘어가요">🏯 건물 <b id="bhp"></b></span>
         <span class="chip" title="지금 지점의 보스. 잡으면 강화 카드를 골라요">👹 보스 <b id="boss"></b></span>
@@ -289,34 +384,44 @@ applyStatGrowth();
       </span>
     </div>
     <div class="ctl">
-      <div class="grp"><span class="gl">부대 만들기</span>
+      <div class="grp"><span class="gl" data-dev>부대 만들기</span>
         <button id="buy" title="9급 유닛 1마리를 뽑아요">시민 뽑기 (<span id="cost"></span>)</button>
-        <button id="buy5" title="시민을 여러 명 한 번에 뽑아요">×<span id="bulkN"></span></button>
-        <button id="merge" disabled title="같은 등급 2마리를 골라 합치면 한두 등급 위 유닛 1마리가 돼요. 본진(파란 원) 안에서만 돼요">선택한 2마리 합성</button>
-        <button id="fire" disabled class="sub" title="골라 둔 유닛을 내보내고 들어간 미네랄의 절반을 돌려받아요">선택 해고</button>
-        <label title="이 등급까지는 짝이 생기면 본진에서 자동으로 합쳐요. '자동'은 싸움에서 의미가 없어진 낮은 등급만 합쳐요"><input type="checkbox" id="autoOn"> 자동 합성 <select id="autoUpTo"></select> 이하</label>
-        <span id="mergePreview" class="preview"></span>
+        <button id="buy5" data-dev title="시민을 여러 명 한 번에 뽑아요">×<span id="bulkN"></span></button>
+        <button id="merge" data-dev disabled title="같은 등급 2마리를 골라 합치면 한두 등급 위 유닛 1마리가 돼요. 본진(파란 원) 안에서만 돼요">선택한 2마리 합성</button>
+        <button id="fire" data-dev disabled class="sub" title="골라 둔 유닛을 내보내고 들어간 미네랄의 절반을 돌려받아요">선택 해고</button>
+        <label class="auto-toggle"><input type="checkbox" id="autoOn"> 자동 합성</label>
+        <label data-dev><select id="autoUpTo" aria-label="자동 합성 등급"></select> 이하</label>
+        <span id="mergePreview" class="preview" data-dev></span>
       </div>
-      <div class="grp"><span class="gl">명령 (오른쪽일수록 위험하지만 보상이 큼)</span>
-        <button id="hold" class="mode on" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서는 회복되고 합성할 수 있어요">🏠 후퇴</button>
-        <button id="front0" class="mode front" data-lv="0" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <button id="front1" class="mode front" data-lv="1" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <button id="front2" class="mode front" data-lv="2" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <button id="attack" class="mode" title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">⚔️ 총공격</button>
-        <label title="전선에 나갈 최소 등급. '자동'은 적 한 방에 쉽게 죽는 낮은 등급을 기지에 남겨요">출전 <select id="sortie"></select></label>
-        <label title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
+      <div class="grp"><span class="gl" data-dev>명령 (오른쪽일수록 위험하지만 보상이 큼)</span>
+        <button id="attack" class="mode" aria-pressed="false" title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">총공격</button>
+        <button id="hold" class="mode on" aria-pressed="true" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서는 회복되고 합성할 수 있어요">후퇴</button>
+        <button id="front0" class="mode front" data-dev data-lv="0" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front1" class="mode front" data-dev data-lv="1" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front2" class="mode front" data-dev data-lv="2" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <label data-dev title="전선에 나갈 최소 등급. '자동'은 적 한 방에 쉽게 죽는 낮은 등급을 기지에 남겨요">출전 <select id="sortie"></select></label>
+        <label data-dev title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
       </div>
-      <div class="grp"><span class="gl">기타</span>
+      <div class="grp" data-dev><span class="gl">기타</span>
         <button id="potion" title="모든 유닛의 체력을 회복해요. 가격은 지금 지점의 처치 보상에 비례하고, 쓰면 잠깐 기다려야 해요">회복 포션</button>
         <button id="quit" class="sub" title="이번 판을 패배로 기록하고 처음으로. 3초 안에 두 번 눌러야 해요">재시작</button>
       </div>
     </div>
   </header>
   <section id="fieldBox">
-    <div class="fieldbar"><button id="dragMode"></button><span>전장을 끌어 화면 이동 · 오른쪽 아래 미니맵을 눌러 이동</span></div>
-    <canvas id="field"></canvas>
+    <div class="fieldbar" data-dev><button id="dragMode"></button><span>전장을 끌어 화면 이동</span></div>
+    <canvas id="field" aria-label="전투 지도"></canvas>
+    <div id="bossProgress" role="group" aria-label="보스 진행도" hidden>
+      <p id="bossCaption" role="status"></p>
+      <ol id="bossTrack"></ol>
+    </div>
   </section>
-  <section id="unitBox">
+  <section id="roster" aria-labelledby="rosterTitle" hidden>
+    <h2 id="rosterTitle">부대원 <span id="rosterCount"></span></h2>
+    <p id="rosterEmpty">시민을 뽑으면 부대에 합류해요.</p>
+    <ul id="rosterList"></ul>
+  </section>
+  <section id="unitBox" data-dev>
     <h2>유닛 (<span id="count">0</span>) · 선택 <span id="selCount">0</span></h2>
     <p class="hint">등급 줄을 누르면 펼쳐져요. 유닛을 골라(목록 클릭, PC는 전장에서 Shift+드래그) 전장 빈 곳을 누르면 그리로 이동해요. 같은 등급 2마리를 고르면 합성 버튼이 켜져요.</p>
     <div class="squads">
@@ -329,33 +434,33 @@ applyStatGrowth();
     </div>
     <ul id="units"></ul>
   </section>
-  <section id="upBox">
+  <section id="upBox" data-dev>
     <h2>기능 업그레이드</h2>
     <div id="ups"></div>
   </section>
-  <section id="runBox">
+  <section id="runBox" data-dev>
     <h2>이번 판 · 시드 <span id="seedShow">-</span></h2>
     <h3>제약</h3><ul id="condList"></ul>
     <h3>보스 특성</h3><ul id="traitList"></ul>
     <h3>강화 카드</h3><ol id="cardList"></ol>
   </section>
-  <section id="logBox">
+  <section id="logBox" data-dev>
     <h2>합성 로그</h2>
     <ol id="log" reversed></ol>
   </section>
 </main>
 <div id="start" class="overlay">
-  <h1>유닛 합성</h1>
-  <div><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
-  <p>이번 판 보스 특성 (시드로 정해짐)</p>
-  <ul id="preTraits" class="preTraits"></ul>
-  <p>난이도 단계 — 단계마다 제약이 하나씩 늘어요</p>
-  <div id="levels" class="levels"></div>
-  <div id="constraints" class="cons"></div>
-  <p id="multText"></p>
-  <div><label title="기본 난이도를 바꿔 시험해 봐요. 바꾸면 이 판은 연승·최고 기록에 남지 않아요. 주소 뒤에 ?diff=3 처럼 붙여도 돼요">시험 난이도 <input id="diffIn" type="number" step="0.1" min="0.2" style="width:5em"></label> <small id="diffNote"></small></div>
-  <p id="bestText"></p>
-  <button id="go">시작</button>
+  <h1>해적 키우기</h1>
+  <div data-dev><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
+  <p data-dev>이번 판 보스 특성 (시드로 정해짐)</p>
+  <ul id="preTraits" class="preTraits" data-dev></ul>
+  <p data-dev>난이도 단계 — 단계마다 제약이 하나씩 늘어요</p>
+  <div id="levels" class="levels" data-dev></div>
+  <div id="constraints" class="cons" data-dev></div>
+  <p id="multText" data-dev></p>
+  <div data-dev><label title="기본 난이도를 바꿔 시험해 봐요. 바꾸면 이 판은 연승·최고 기록에 남지 않아요. 주소 뒤에 ?diff=3 처럼 붙여도 돼요">시험 난이도 <input id="diffIn" type="number" step="0.1" min="0.2" style="width:5em"></label> <small id="diffNote"></small></div>
+  <p id="bestText" data-dev></p>
+  <button id="go">게임시작</button>
 </div>
 <div id="pick" class="overlay" hidden>
   <h1>보스 처치!</h1>
@@ -370,7 +475,7 @@ applyStatGrowth();
 </div>
 <div id="over" class="overlay" hidden>
   <h1 id="overTitle"></h1>
-  <p id="overText"></p>
+  <p id="overText" data-dev></p>
   <button id="restart">다시 시작</button>
 </div>
 <div id="toast" hidden></div>
@@ -573,7 +678,8 @@ function fight(a, t, dt, color) {
   a.cd = 1 / a.aps;
   a.face = Math.atan2(t.y - a.y, t.x - a.x);
   const kind = a.id ? a.group : a.boss ? 'boss' : 'enemy';   // 공격 효과: 광역은 터지는 원, 전사는 베기, 저격은 밝은 선
-  flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: kind === 'splash' ? 0.25 : 0.12, t0: kind === 'splash' ? 0.25 : 0.12, color, kind, r: F && F.splash ? F.splash.radius : 0 });
+  flashes.push({ x1: a.x, y1: a.y, x2: t.x, y2: t.y, t: kind === 'splash' ? 0.25 : 0.12, t0: kind === 'splash' ? 0.25 : 0.12, color, kind, r: F && F.splash ? F.splash.radius : 0,
+                 hitsFort: t === buildings[stage] });
 }
 
 const canMerge = (a, b) => a.grade === b.grade;   // 같은 등급끼리만 (계단 합성 이득을 없앰, CLAUDE.md)
@@ -591,6 +697,7 @@ function doMerge(a, b, isAuto) {
   res.cost = a.cost + b.cost;   // 들어간 미네랄은 그대로 옮겨감 → +2 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 없음
   units.push(res);
   selected = selected.filter(id => id !== a.id && id !== b.id);
+  if (!DEV_UI) return renderList();
   const li = document.createElement('li'), log = $('log');
   const [lo, hi] = [a.grade, b.grade].sort((x, y) => x - y);
   li.textContent = `${isAuto ? '[자동] ' : ''}${gradeName(lo)} + ${gradeName(hi)} → ${gradeName(g)}${capped ? ` (전설 보유 중 → ${gradeName(g)} 처리)` : ''}`;
@@ -633,7 +740,9 @@ function fireSelected() {
 
 function autoMerge() {
   if (!auto.on) return;
-  for (let g = 1; g <= mergeUpTo(); g++) {
+  for (let g = 1; g <= (DEV_UI ? mergeUpTo() : LEGEND - 1); g++) {
+    // 간소화 화면에서는 이미 전설이 있으면 특급 두 기가 특급 한 기로 줄어들지 않게 한다.
+    if (!DEV_UI && g === LEGEND - 1 && units.filter(u => u.grade === LEGEND).length >= CONFIG.legendLimit) break;
     const same = units.filter(u => u.grade === g && (!CONFIG.merge.baseOnly || inBase(u)));   // 본진 밖 유닛은 돌아오면 합성
     if (same.length >= 2) { doMerge(same[0], same[1], true); g = 0; } // 결과가 다시 기준 등급 이하일 수 있어 처음부터
   }
@@ -658,7 +767,7 @@ function renderIncome() {
     + `\n합계     ${total.toFixed(0).padStart(6)}`;
 }
 addEventListener('keydown', e => {
-  if (e.key !== CONFIG.incomeStats.key) return;
+  if (!DEV_UI || e.key !== CONFIG.incomeStats.key) return;
   e.preventDefault();
   $('incomeStats').hidden = !$('incomeStats').hidden;
   renderIncome();
@@ -700,6 +809,10 @@ function endGame(win) {
   }
   $('overText').textContent = text;
   $('over').hidden = false;
+  if (!DEV_UI) {
+    $('game').hidden = true;
+    $('restart').focus();
+  }
 }
 
 // ===== 시드 =====
@@ -729,7 +842,7 @@ const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
 const levelCons = lv => CONFIG.constraints.slice(0, lv);
 function startRun(seed, level) {
   const r = rollRun(seed), cons = levelCons(level);
-  const dv = parseFloat($('diffIn').value), test = dv > 0 && dv !== CONFIG.baseDifficulty;   // 시험 난이도
+  const dv = DEV_UI ? parseFloat($('diffIn').value) : 0, test = dv > 0 && dv !== CONFIG.baseDifficulty;   // 시험 난이도
   if (test) CONFIG.baseDifficulty = dv;
   run = { seed, level, constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [], test };
   if (!test) saveJson(PENDING_KEY, level);
@@ -742,11 +855,28 @@ function startRun(seed, level) {
   buildings.forEach((b, i) => { b.hp = b.maxHp = STAGES[i].buildingHp; });   // 제약이 바꾼 건물 체력 반영 (건물은 시작 전에 만들어져 있음)
   spawnBoss(0);
   $('start').hidden = true;
+  $('game').hidden = false;
   state = 'play';
-  renderRun(); renderList();
+  if (DEV_UI) renderRun();
+  else {
+    $('roster').hidden = false;
+    $('bossProgress').hidden = false;
+    renderBossProgress();
+  }
+  renderList();
+  if (!DEV_UI) $('buy').focus();
 }
 
 function showPick() {
+  if (!DEV_UI) {
+    while (pendingPicks > 0) {
+      const [card] = shuffle(CONFIG.cards, cardRng);
+      card.apply(G);
+      run.cards.push(card);
+      pendingPicks--;
+    }
+    return;
+  }
   state = 'pick';   // 일시정지
   const box = $('cards');
   box.innerHTML = '';
@@ -776,6 +906,10 @@ function renderRun() {
   $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
 }
 
+function homePosition(i) {
+  return [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];
+}
+
 function step(dt) {
   if (state !== 'play' || !$('shop').hidden) return;   // 카드 선택·상점이 열려 있으면 일시정지
   playTime += dt; stageTime += dt;
@@ -791,8 +925,9 @@ function step(dt) {
   else popWarned = false;
 
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
+  const targetFort = active?.hp > 0 ? active : null;
   const fp = frontPoint(frontLv), near = (e, x, y) => Math.hypot(e.x - x, e.y - y) < B.guardRadius;
-  const targets = mode === 'attack' ? (active ? enemies.concat(active) : enemies)
+  const targets = mode === 'attack' ? (targetFort ? enemies.concat(targetFort) : enemies)
                 : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && !inBossZone(e)) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
                 : enemies.filter(e => near(e, BX, BY));
   const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
@@ -800,7 +935,7 @@ function step(dt) {
   units.forEach((u, i) => {
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
-    const home = [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];   // 기지 주변 대기 자리
+    const home = homePosition(i);
     // 후퇴: 본진 회복 구역 밖이면 적을 무시하고 먼저 구역 안으로 (돌아오다 구역 끝의 적에 붙잡혀 회복을 못 받던 문제)
     const outside = Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius;
     const stay = mode === 'hold' || u.grade < sm;   // 후퇴, 또는 전선 출전 기준 미만 → 기지 지킴
@@ -856,7 +991,7 @@ function step(dt) {
   let dmgSum = 0, healCap = 0, hpSum = 0;
   for (const u of units) {
     const inZone = Math.hypot(u.x - BX, u.y - BY) < R.radius, rate = regenAt(u);
-    u.healing = rate > 0 && base.hp > 0 && u.hp < u.maxHp;
+    u.healing = rate > 0 && base.hp > 0 && u.hp > 0 && u.hp < u.maxHp;
     if (u.healing) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * dt);
     if (u.grade === LEGEND && u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * legendVal('regen') * dt);   // 전설 상점: 지속 회복
     if (inZone) { dmgSum += u.dmgIn || 0; healCap += base.hp > 0 ? u.maxHp * R.perSec * dt : 0; hpSum += u.maxHp; }
@@ -887,19 +1022,32 @@ function step(dt) {
   for (const a of all) { a.x = Math.min(W - 6, Math.max(6, a.x)); a.y = Math.min(W - 6, Math.max(6, a.y)); }
 
 
+  let bossDefeated = false;
   for (const e of enemies) if (e.hp <= 0) {
     kills++; earn(e.boss ? e.reward : e.reward * locMul(e), e.boss ? 'boss' : 'kill');
+    if (e.boss) bossDefeated = true;
     if (e.final) endGame(true);
     else if (e.boss) pendingPicks++;
   }
   enemies = enemies.filter(e => e.hp > 0);
-  if (active && active.hp <= 0) {     // 건물 파괴 → 다음 지점 (마지막이면 최종 보스 등장)
+  const advance = active?.hp <= 0 && (DEV_UI || !enemies.some(e => e.boss));
+  if (advance) {     // 기본 화면은 현재 보스와 건물을 모두 정리한 뒤 다음 전장으로 넘어간다.
     const adv = advanceValue();   // 조기 진격 지급 (남은 일반 적은 물러남)
     if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
     stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
+    if (!DEV_UI) {
+      enemies = [];
+      flashes = [];
+      setMode('hold');
+      units.forEach((u, i) => {
+        [u.x, u.y] = homePosition(i);
+        delete u.face;
+      });
+    }
     spawnBoss(stage);
-    renderRun();
+    if (DEV_UI) renderRun();
   }
+  if (!DEV_UI && (bossDefeated || advance)) renderBossProgress();
   if (units.some(u => u.hp <= 0)) {
     units = units.filter(u => u.hp > 0);
     selected = selected.filter(id => units.some(u => u.id === id));
@@ -911,37 +1059,119 @@ function step(dt) {
 }
 
 const ctx = $('field').getContext('2d');
-const DPR = Math.min(2, window.devicePixelRatio || 1);   // 고해상도 화면에서 선명하게 (좌표 계산은 그대로 V 기준)
-$('field').width = $('field').height = V * DPR;
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const ARENA = { width: 840, height: 540, homeX: 177, homeY: 394, run: 482, tilt: 0.49, near: -78, far: 555, halfWidth: 123,
+                fortOffset: { x: 38, y: 27 } };
+$('field').width = (DEV_UI ? V : ARENA.width) * DPR;
+$('field').height = (DEV_UI ? V : ARENA.height) * DPR;
 function hpBar(a, color, w = 22, dy = 16, h = 4) {
   ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, h);
   ctx.fillStyle = color;   ctx.fillRect(a.x - w / 2, a.y - dy, w * Math.max(0, a.hp / a.maxHp), h);
 }
 // ===== 모델링: 캔버스 도형으로 그림 =====
 const unitR = u => 4.5 + u.grade * 0.95;   // 등급이 높을수록 크게 (9급 5.5 … 전설 15)
-function shape(kind, x, y, r, face = 0) {   // 기능별 몸 모양 경로
-  ctx.beginPath();
-  if (kind === 'warrior') {   // 방패
-    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.1);
-    ctx.quadraticCurveTo(x + r * 0.8, y + r * 0.8, x, y + r * 1.05); ctx.quadraticCurveTo(x - r * 0.8, y + r * 0.8, x - r, y + r * 0.1); ctx.closePath();
-  } else if (kind === 'splash') {   // 톱니 원 (폭발)
-    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? r * 0.78 : r * 1.05; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-    ctx.closePath();
-  } else {   // 저격: 바라보는 쪽을 향한 화살촉
-    const c = Math.cos(face), sn = Math.sin(face), P = (px, py) => ctx.lineTo(x + px * c - py * sn, y + px * sn + py * c);
-    P(r * 1.25, 0); P(-r * 0.8, r * 0.85); P(-r * 0.35, 0); P(-r * 0.8, -r * 0.85); ctx.closePath();
-  }
+// 전장과 부대원 목록이 같은 그림을 쓴다. 좌표 원점은 몸 중앙, 반지름 기준은 16.
+const unitArt = {
+  warrior: {
+    body: new Path2D('M-14 7 L-16 -1 L-12 -7 L-7 -8 V-14 L-3 -18 H4 L8 -14 V-8 L13 -5 L15 5 L9 8 L8 15 H2 L0 10 L-2 15 H-9 L-10 8 Z'),
+    shade: new Path2D('M-11 0 L-6 -4 L2 0 L1 7 L-8 10 L-10 5 Z M-7 -14 L-3 -18 H4 L8 -14 V-11 H-7 Z'),
+    face: new Path2D('M-6 -11 H7 L5 -5 L1 -3 L-4 -5 Z M-15 1 L-12 0 L-10 5 L-13 7 Z'),
+    gear: new Path2D('M3 -4 L9 -6 L16 -3 L16 4 Q13 11 9 13 Q4 10 2 5 Z'),
+    detail: new Path2D('M9 -3 L12 1 L9 6 L6 1 Z M-5 -14 H7 V-12 H-5 Z'),
+  },
+  splash: {
+    body: new Path2D('M-16 13 L-12 5 L-10 -3 L-10 -11 L-4 -17 L2 -19 L8 -13 L9 -6 L12 1 L9 6 L13 13 L5 16 H-5 Z'),
+    shade: new Path2D('M-12 4 L-5 -5 L1 1 L-4 14 L-14 13 Z M-9 -10 L-4 -17 L2 -19 L8 -13 L6 -9 L2 -14 L-4 -13 Z'),
+    face: new Path2D('M-5 -11 L3 -12 L6 -9 L4 -4 L0 -2 L-5 -6 Z M8 0 H12 V4 H8 Z'),
+    gear: new Path2D('M14 -13 L19 -8 L16 -3 V14 H13 V-3 L10 -8 Z'),
+    detail: new Path2D('M14 -11 L16 -8 L14 -5 L12 -8 Z M-2 1 L2 3 L0 6 L-4 4 Z'),
+  },
+  sniper: {
+    body: new Path2D('M-15 13 L-11 2 L-12 -7 L-8 -14 L-2 -17 L4 -15 L8 -10 L5 -5 L9 0 L5 6 L8 14 H2 L-1 8 L-3 14 Z'),
+    shade: new Path2D('M-15 13 L-10 1 L-6 -3 L0 0 L-4 12 Z M-11 -8 L-8 -14 L-2 -17 L4 -15 L7 -11 L1 -12 L-5 -10 Z'),
+    face: new Path2D('M-4 -10 L5 -11 L6 -7 L3 -3 L-2 -4 Z M5 0 L9 -2 L11 0 L9 3 L6 3 Z'),
+    gear: new Path2D('M12 -15 Q25 -4 14 13 L11 12 Q20 -2 10 -13 Z M11 -13 L12 -13 L13 11 H12 Z'),
+    detail: new Path2D('M-3 -2 H15 V-4 L20 -1 L15 2 V0 H-3 Z'),
+  },
+};
+function drawUnitModel(paint, unit, x, y, radius, glow = 0) {
+  const art = unitArt[unit.group], grade = CONFIG.grades[unit.grade - 1], scale = radius / 16;
+  paint.save();
+  paint.translate(x, y);
+  paint.scale(Math.cos(unit.face ?? 0) < 0 ? -scale : scale, scale);
+  paint.lineJoin = 'round';
+  paint.lineWidth = 2.5;
+  paint.strokeStyle = '#0a1319';
+  paint.fillStyle = grade.color;
+  paint.shadowColor = grade.color;
+  paint.shadowBlur = glow;
+  paint.fill(art.body);
+  paint.shadowBlur = 0;
+  paint.stroke(art.body);
+  paint.fillStyle = '#263741';
+  paint.fill(art.shade);
+  paint.fillStyle = '#ffe1b6';
+  paint.fill(art.face);
+  paint.fillStyle = CONFIG.groups[unit.group].color;
+  paint.fill(art.gear);
+  paint.stroke(art.gear);
+  paint.fillStyle = '#fff2d5';
+  paint.fill(art.detail);
+  paint.restore();
 }
-function drawShadow(x, y, r) { ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.35, 0, 0, 7); ctx.fill(); }
-function drawUnit(u, top) {
-  const g = CONFIG.grades[u.grade - 1], r = unitR(u), hi = u.grade >= 9;   // 1급 이상은 빛남
+function renderRoster() {
+  const list = $('rosterList');
+  const current = new Map(Array.from(list.children, row => [+row.dataset.id, row]));
+  const ordered = [...units].sort((a, b) => b.grade - a.grade || a.id - b.id);
+  list.replaceChildren(...ordered.map(unit => {
+    if (current.has(unit.id)) return current.get(unit.id);
+    const row = document.createElement('li'), grade = CONFIG.grades[unit.grade - 1];
+    row.className = 'roster-member';
+    row.dataset.id = unit.id;
+    row.style.setProperty('--grade-color', grade.color);
+    row.innerHTML = '<canvas class="roster-portrait" width="76" height="76" aria-hidden="true"></canvas><span><b></b> · <span></span></span>';
+    row.querySelector('b').textContent = grade.name;
+    row.querySelector('span span').textContent = CONFIG.groups[unit.group].label;
+    drawUnitModel(row.firstElementChild.getContext('2d'), unit, 37, 38, 27);
+    return row;
+  }));
+  $('rosterCount').textContent = `${units.length} / ${popCap()}`;
+  $('rosterEmpty').hidden = units.length > 0;
+}
+
+function renderBossProgress() {
+  const track = $('bossTrack');
+  const bossName = i => i === FINAL ? '최종 보스' : `${i + 1}번 보스`;
+  const defeated = !enemies.some(e => e.boss);
+  if (!track.children.length) {
+    for (let i = 0; i <= FINAL; i++) {
+      const token = document.createElement('li');
+      token.className = 'boss-token';
+      track.appendChild(token);
+    }
+  }
+  Array.from(track.children).forEach((token, i) => {
+    const cleared = i < stage || (i === stage && defeated);
+    token.classList.toggle('cleared', cleared);
+    if (i === stage && state === 'play') token.setAttribute('aria-current', 'step');
+    else token.removeAttribute('aria-current');
+    token.textContent = cleared ? '✓' : i === FINAL ? '★' : i + 1;
+    token.setAttribute('aria-label', cleared ? `${bossName(i)} 처치` : bossName(i));
+  });
+  $('bossCaption').textContent = bossName(stage) + (defeated && stage < FINAL ? ' 처치 · 성채 파괴' : '');
+}
+function drawShadow(x, y, r) { ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill(); }
+function drawUnit(u) {
+  const g = CONFIG.grades[u.grade - 1], r = unitR(u);
+  const glow = u.grade === LEGEND ? 18 + 6 * Math.sin(playTime * 4) : u.grade >= 9 ? 12 : 0;
   drawShadow(u.x, u.y, r);
-  if (hi) { ctx.save(); ctx.shadowColor = g.color; ctx.shadowBlur = u.grade === LEGEND ? 18 + 6 * Math.sin(playTime * 4) : 12; }
-  shape(u.group, u.x, u.y, r, u.face || 0);
-  ctx.fillStyle = g.color; ctx.fill();
-  if (hi) ctx.restore();
-  ctx.strokeStyle = '#000b'; ctx.lineWidth = 1.5; ctx.stroke();
-  if (u.grade >= 4 || r >= 8) { ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(r * 0.95)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(g.mark, u.x, u.y + r * 0.33); }
+  drawUnitModel(ctx, u, u.x, u.y, r, glow);
+  if (u.grade >= 4) {
+    ctx.font = 'bold ' + Math.round(r * 0.85) + 'px system-ui';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0a1319'; ctx.strokeText(g.mark, u.x, u.y + r);
+    ctx.fillStyle = '#fff2d5'; ctx.fillText(g.mark, u.x, u.y + r);
+  }
   return r;
 }
 function drawEnemy(e) {
@@ -976,11 +1206,20 @@ function drawFort(x, y, w, h, color, label) {   // 성벽 모양 건물 (흉벽)
   ctx.fillStyle = '#0006'; ctx.fillRect(x - w * 0.14, y + h / 2 - h * 0.4, w * 0.28, h * 0.4);   // 문
   if (label != null) { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, y - 1); }
 }
-function drawEffects() {
-  for (const f of flashes) {
+function drawEffects(project, scale = 1) {
+  for (const flash of flashes) {
+    let f = flash;
+    if (project) {
+      const a = project(flash.x1, flash.y1), b = project(flash.x2, flash.y2);
+      const fort = flash.hitsFort;
+      f = { ...flash, x1: a.x, y1: a.y - 7, x2: b.x + (fort ? ARENA.fortOffset.x : 0),
+            y2: b.y + (fort ? ARENA.fortOffset.y - 25 : -7), r: flash.r * scale };
+    }
     const a = f.t / (f.t0 || 0.12);
     if (f.kind === 'splash') {   // 날아가는 탄 + 터지는 원
-      ctx.strokeStyle = `rgba(255,183,77,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x2, f.y2, f.r * (1.1 - a * 0.6), 0, 7); ctx.stroke();
+      const r = f.r * (1.1 - a * 0.6);
+      ctx.strokeStyle = `rgba(255,183,77,${a})`; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.ellipse(f.x2, f.y2, r, r * (project ? ARENA.tilt : 1), 0, 0, Math.PI * 2); ctx.stroke();
       if (a > 0.6) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(f.x1 + (f.x2 - f.x1) * (1 - (a - 0.6) / 0.4), f.y1 + (f.y2 - f.y1) * (1 - (a - 0.6) / 0.4), 2.5, 0, 7); ctx.fill(); }
     } else if (f.kind === 'warrior') {   // 베기
       const ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1);
@@ -994,7 +1233,130 @@ function drawEffects() {
     }
   }
 }
+function arenaPoint(along, across) {
+  return { x: ARENA.homeX + along + across, y: ARENA.homeY + (across - along) * ARENA.tilt };
+}
+
+function polygon(paint, points, color) {
+  paint.beginPath();
+  const [first, ...rest] = points;
+  paint.moveTo(first.x, first.y);
+  for (const { x, y } of rest) paint.lineTo(x, y);
+  paint.closePath();
+  paint.fillStyle = color;
+  paint.fill();
+}
+
+function makeArenaDeck() {
+  const canvas = document.createElement('canvas'), paint = canvas.getContext('2d');
+  canvas.width = ARENA.width * DPR; canvas.height = ARENA.height * DPR;
+  paint.scale(DPR, DPR);
+  const sea = paint.createLinearGradient(0, 0, 0, ARENA.height);
+  sea.addColorStop(0, '#193541'); sea.addColorStop(1, '#0a242c');
+  paint.fillStyle = sea; paint.fillRect(0, 0, ARENA.width, ARENA.height);
+  paint.lineWidth = 1;
+  paint.strokeStyle = '#b1dce316';
+  for (let y = 23; y < ARENA.height; y += 29) {
+    for (let x = (y % 4) * 22 - 32; x < ARENA.width; x += 89) {
+      paint.beginPath(); paint.moveTo(x, y); paint.quadraticCurveTo(x + 13, y - 4, x + 30, y); paint.stroke();
+    }
+  }
+  const { near, far, halfWidth } = ARENA;
+  polygon(paint, corners.map(p => ({ ...p, y: p.y + 17 })), '#142323');
+  paint.fillStyle = '#2a403b'; paint.fill(deckOutline);
+  const timber = ['#49635b', '#435d55', '#4b665d', '#405952'];
+  for (let side = -halfWidth, row = 0; side < halfWidth; side += 24, row++) {
+    const nextSide = Math.min(halfWidth, side + 24);
+    for (let t = near, col = 0; t < far; col++) {
+      const next = Math.min(far, t + (col === 0 && row % 2 ? 38 : 74));
+      polygon(paint, [arenaPoint(t, side), arenaPoint(next - 1, side), arenaPoint(next - 1, nextSide - 1), arenaPoint(t, nextSide - 1)],
+        timber[(row + col * 3) % timber.length]);
+      t = next;
+    }
+  }
+  paint.strokeStyle = '#a8b49c'; paint.lineWidth = 2; paint.stroke(deckOutline);
+  return canvas;
+}
+
+function paintDeckOutline() {
+  const outline = new Path2D();
+  outline.moveTo(corners[0].x, corners[0].y);
+  for (const { x, y } of corners.slice(1)) outline.lineTo(x, y);
+  outline.closePath();
+  return outline;
+}
+
+const corners = [arenaPoint(ARENA.near, -ARENA.halfWidth), arenaPoint(ARENA.far, -ARENA.halfWidth),
+                 arenaPoint(ARENA.far, ARENA.halfWidth), arenaPoint(ARENA.near, ARENA.halfWidth)];
+const deckOutline = DEV_UI ? null : paintDeckOutline();
+const arenaDeck = DEV_UI ? null : makeArenaDeck();
+
+function drawArenaFort({ x, y, hp, maxHp, ally }) {
+  const palette = ally ? ['#789b91', '#4e726d', '#345357', '#d5ad63'] : ['#a28b6d', '#785c52', '#573f3e', '#c07464'];
+  const p = (dx, dy) => ({ x: x + dx, y: y + dy });
+  drawShadow(x, y - 22, 27);
+  polygon(ctx, [p(-28, -35), p(13, -21), p(13, 1), p(-28, -12)], palette[1]);
+  polygon(ctx, [p(13, -21), p(34, -39), p(34, -17), p(13, 1)], palette[2]);
+  polygon(ctx, [p(-28, -35), p(-7, -53), p(34, -39), p(13, -21)], palette[0]);
+  polygon(ctx, [p(-16, -14), p(-16, -23), p(-7, -21), p(-7, -11)], '#122125');
+  ctx.strokeStyle = '#e4dbc2'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x + 1, y - 39); ctx.lineTo(x + 1, y - 64); ctx.stroke();
+  polygon(ctx, [p(1, -64), p(21, -58), p(1, -51)], palette[3]);
+  hpBar({ x, y, hp, maxHp }, ally ? '#80d0b3' : '#ee9079', 52, 72, 5);
+}
+
+function drawArena() {
+  const [tx, ty] = stage === FINAL ? CONFIG.finalBoss.pos : curStage().pos;
+  const distance = Math.hypot(tx - BX, ty - BY), fx = (tx - BX) / distance, fy = (ty - BY) / distance;
+  const zoom = ARENA.run / distance;
+  const project = (x, y) => {
+    const dx = x - BX, dy = y - BY;
+    return arenaPoint((dx * fx + dy * fy) * zoom, (dy * fx - dx * fy) * zoom);
+  };
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.drawImage(arenaDeck, 0, 0, ARENA.width, ARENA.height);
+  const home = project(BX, BY);
+  const regenRadius = B.regen.radius * zoom * Math.SQRT2;
+  ctx.save(); ctx.clip(deckOutline);
+  ctx.beginPath(); ctx.ellipse(home.x, home.y, regenRadius, regenRadius * ARENA.tilt, 0, 0, Math.PI * 2);
+  ctx.fillStyle = zoneLosing ? '#ff77731b' : '#83dfbc18'; ctx.fill();
+  ctx.strokeStyle = zoneLosing ? '#ff777392' : '#83dfbc80'; ctx.lineWidth = 1.25;
+  ctx.setLineDash([5, 5]); ctx.stroke();
+  ctx.restore();
+
+  const actors = [{ ...base, ...home, fort: true, ally: true }];
+  const enemyFort = buildings[stage];
+  if (enemyFort?.hp > 0) {
+    // 성채 그림을 옆으로 옮겨 가까이 서 있는 보스와 겹치지 않게 한다.
+    const point = project(enemyFort.x, enemyFort.y);
+    actors.push({ ...enemyFort, x: point.x + ARENA.fortOffset.x, y: point.y + ARENA.fortOffset.y, fort: true });
+  }
+  for (const actor of units.concat(enemies)) {
+    const point = project(actor.x, actor.y);
+    const angle = actor.face ?? Math.atan2(fy, fx);
+    const facing = project(actor.x + Math.cos(angle), actor.y + Math.sin(angle));
+    actors.push({ ...actor, ...point, face: Math.atan2(facing.y - point.y, facing.x - point.x) });
+  }
+  drawEffects(project, zoom * Math.SQRT2);
+  const top = topGrade();
+  for (const actor of actors.sort((a, b) => a.y - b.y)) {
+    if (actor.fort) drawArenaFort(actor);
+    else if (actor.boss) drawBoss({ ...actor, y: actor.y - 17, body: actor.final ? 31 : 24 });
+    else if (!actor.id) drawEnemy({ ...actor, y: actor.y - 5 });
+    else {
+      const r = 10 + actor.grade * 1.25, y = actor.y - r * 0.72;
+      drawShadow(actor.x, y, r);
+      drawUnitModel(ctx, actor, actor.x, y, r, actor.grade === LEGEND ? 11 : 0);
+      if (actor.hp < actor.maxHp || isVital(actor, top)) {
+        const color = actor.hp < actor.maxHp * B.vital.below ? '#ee826b' : '#87d4ac';
+        hpBar({ ...actor, y }, color, r * 1.8, r * 1.35, 3);
+      }
+    }
+  }
+}
+
 function draw() {
+  if (!DEV_UI) return drawArena();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, V, V);
   ctx.save(); ctx.translate(-cam.x, -cam.y);   // 여기부터 월드 좌표
@@ -1008,7 +1370,7 @@ function draw() {
     ctx.strokeStyle = '#ff9800aa'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(fp.x, fp.y, B.guardRadius, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = '#ff9800'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`전선 ×${fp.mul.toFixed(1)}`, fp.x, fp.y - B.guardRadius - 6);
   }
-  {   // 전선 회복 띠: 보상 배율 경계마다 원 (기지 중심, 활성 지점까지 거리 비례)
+  if (DEV_UI) {   // 전선 회복 띠: 보상 배율 경계마다 원 (기지 중심, 활성 지점까지 거리 비례)
     const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos, D = Math.hypot(sx - BX, sy - BY);
     ctx.lineWidth = 1; ctx.font = '11px system-ui'; ctx.textAlign = 'left';
     for (const t of B.fieldRegen) {
@@ -1031,10 +1393,11 @@ function draw() {
     if (i === stage) hpBar(b, '#e5484d', 40, 26, 5);
   });
   ctx.font = 'bold 11px system-ui';
-  // 전설 상점: 주황 집 모양
-  ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(shop.x, shop.y - 16); ctx.lineTo(shop.x + 14, shop.y - 4); ctx.lineTo(shop.x + 14, shop.y + 12);
-  ctx.lineTo(shop.x - 14, shop.y + 12); ctx.lineTo(shop.x - 14, shop.y - 4); ctx.fill();
-  ctx.fillStyle = '#ffcc80'; ctx.fillText('전설 상점', shop.x, shop.y + 28);
+  if (DEV_UI) {   // 전설 상점: 주황 집 모양
+    ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(shop.x, shop.y - 16); ctx.lineTo(shop.x + 14, shop.y - 4); ctx.lineTo(shop.x + 14, shop.y + 12);
+    ctx.lineTo(shop.x - 14, shop.y + 12); ctx.lineTo(shop.x - 14, shop.y - 4); ctx.fill();
+    ctx.fillStyle = '#ffcc80'; ctx.fillText('전설 상점', shop.x, shop.y + 28);
+  }
   if (stage < FINAL) { ctx.strokeStyle = '#7a4a9a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...CONFIG.finalBoss.pos, 18, 0, 7); ctx.stroke(); }
   drawEffects();
   for (const e of enemies) if (!e.boss) drawEnemy(e);
@@ -1042,7 +1405,7 @@ function draw() {
   ctx.font = 'bold 10px system-ui';
   const VT = B.vital, top = topGrade(), byGrade = [...units].sort((a, b) => a.grade - b.grade);   // 고등급을 나중에(위에) 그림
   for (const u of byGrade) {
-    const r = drawUnit(u, top);
+    const r = drawUnit(u);
     if (selected.includes(u.id)) { ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if (u.healing) { ctx.strokeStyle = '#66bb6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, r + 3, 0, 7); ctx.stroke(); }
     if (u.retreat) { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(u.x, u.y, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }   // 자동으로 빠지는 중
@@ -1058,19 +1421,6 @@ function draw() {
     ctx.strokeRect(drag.x, drag.y, drag.x2 - drag.x, drag.y2 - drag.y); ctx.setLineDash([]);
   }
   ctx.restore();
-  if (V < W) drawMinimap();
-}
-
-function drawMinimap() {   // 화면 좌표
-  const s = MM.size / W, dot = (o, c, r) => { ctx.fillStyle = c; ctx.fillRect(MM.x + o.x * s - r / 2, MM.y + o.y * s - r / 2, r, r); };
-  ctx.fillStyle = '#000c'; ctx.fillRect(MM.x, MM.y, MM.size, MM.size);
-  dot(base, '#4f8cff', 6);
-  buildings.forEach((b, i) => b.hp > 0 && dot(b, i === stage ? '#e5484d' : '#777', 5));
-  dot(shop, '#ff9800', 5);
-  enemies.forEach(e => dot(e, e.boss ? '#d17bff' : '#ff6b6b', e.boss ? 5 : 2));
-  units.forEach(u => dot(u, CONFIG.grades[u.grade - 1].color, 3));
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(MM.x + cam.x * s, MM.y + cam.y * s, V * s, V * s);
-  ctx.strokeStyle = '#ffffff55'; ctx.strokeRect(MM.x, MM.y, MM.size, MM.size);
 }
 
 function isVital(u, top) {   // top = 지금 가진 최고 등급
@@ -1090,6 +1440,9 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
 }
 let lastMergeWhy = null;
 function renderHud() {
+  $('mineral').textContent = Math.floor(mineral);
+  $('buy').disabled = mineral < CONFIG.citizenCost || !canSpawn();
+  if (!DEV_UI) return;
   renderListHp();
   { const a = autoSortie(), o = $('sortie').options[0], txt = `자동 (${gradeName(a)} 이상)`;   // 자동 출전 기준 표시, 바뀌면 전선일 때 알림
     const m = auto.upTo ? 0 : sortieMin() - 1, mo = $('autoUpTo').options[0], mt = m ? `자동 (${gradeName(m)})` : '자동 (없음)';
@@ -1100,8 +1453,7 @@ function renderHud() {
       const txt = same ? `전선 ${lv + 1} (이 지점은 여기까지)` : `전선 ${lv + 1} · 보상 ×${m} · 회복 ${Math.round(regenAt(p) * 100)}%`;
       if (b.textContent !== txt) b.textContent = txt; b.disabled = same && !(mode === 'front' && frontLv === lv); prev = m; }); }
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
-  $('mineral').textContent = Math.floor(mineral);
-  $('buy').disabled = $('buy5').disabled = mineral < CONFIG.citizenCost || !canSpawn();
+  $('buy5').disabled = $('buy').disabled;
   $('pop').textContent = `${units.length}/${popCap()}`;
   const pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
   const why = pair.length === 2 ? mergeBlock(...pair) : null;
@@ -1129,8 +1481,10 @@ function renderHud() {
 }
 
 function renderList() {
-  $('cost').textContent = CONFIG.citizenCost;
-  $('bulkN').textContent = CONFIG.citizenBulk;
+  if (!DEV_UI) {
+    renderRoster();
+    return renderHud();
+  }
   $('count').textContent = units.length;
   $('selCount').textContent = selected.length;
   renderMergePreview();
@@ -1197,6 +1551,7 @@ function followOrder(u, dt) {  // 직접 이동: 도착할 때까지는 싸우�
 
 let toastTimer;
 function toast(text) {
+  if (!DEV_UI) return;
   $('toast').textContent = text; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
 }
@@ -1227,29 +1582,21 @@ $('ups').onclick = e => {
 };
 
 const clampF = v => Math.min(W - 6, Math.max(6, v));
-const MM = { size: 130, x: V - 138, y: V - 138 };   // 미니맵 (화면 오른쪽 아래)
 function clampCam() { cam.x = Math.min(W - V, Math.max(0, cam.x)); cam.y = Math.min(W - V, Math.max(0, cam.y)); }
 function toView(e) {   // 화면(캔버스) 좌표. 월드 좌표 = 화면 좌표 + 카메라
   const r = $('field').getBoundingClientRect();
   return { sx: (e.clientX - r.left) * V / r.width, sy: (e.clientY - r.top) * V / r.height };
 }
-const inMini = p => V < W && p.sx >= MM.x && p.sx <= MM.x + MM.size && p.sy >= MM.y && p.sy <= MM.y + MM.size;
-function miniJump(p) {
-  cam.x = (p.sx - MM.x) / MM.size * W - V / 2;
-  cam.y = (p.sy - MM.y) / MM.size * W - V / 2;
-  clampCam();
-}
 $('field').onpointerdown = e => {
+  if (!DEV_UI) return;
   const p = toView(e);
   $('field').setPointerCapture(e.pointerId);
-  if (inMini(p)) { drag = { mini: true }; return miniJump(p); }
   const x = clampF(p.sx + cam.x), y = clampF(p.sy + cam.y);
   drag = { x, y, x2: x, y2: y, sx: p.sx, sy: p.sy, cx: cam.x, cy: cam.y, moved: false, box: dragMode === 'select' || e.shiftKey };
 };
 $('field').onpointermove = e => {
   if (!drag) return;
   const p = toView(e);
-  if (drag.mini) return miniJump(p);
   if (Math.hypot(p.sx - drag.sx, p.sy - drag.sy) > 8) drag.moved = true;
   if (!drag.moved) return;
   if (drag.box) { drag.x2 = clampF(p.sx + cam.x); drag.y2 = clampF(p.sy + cam.y); }
@@ -1262,7 +1609,7 @@ $('field').onpointerup = () => {
   if (!drag) return;
   const d = drag;
   drag = null;
-  if (d.mini || (d.moved && !d.box)) return;
+  if (d.moved && !d.box) return;
   if (!d.moved) return fieldTap(d.x, d.y);
   const [x1, x2] = [d.x, d.x2].sort((a, b) => a - b), [y1, y2] = [d.y, d.y2].sort((a, b) => a - b);
   selectOnly(units.filter(u => u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2).map(u => u.id));
@@ -1299,6 +1646,8 @@ function setMode(m, lv = frontLv) {
   units.forEach(u => { delete u.order; delete u.retreat; });   // 모드 버튼을 누르면 개별 이동 명령·자동 빼기 해제
   $('attack').classList.toggle('on', m === 'attack');
   $('hold').classList.toggle('on', m === 'hold');
+  $('attack').setAttribute('aria-pressed', m === 'attack');
+  $('hold').setAttribute('aria-pressed', m === 'hold');
   document.querySelectorAll('button.front').forEach(b => b.classList.toggle('on', m === 'front' && +b.dataset.lv === lv));
 }
 $('attack').onclick = () => setMode('attack');
@@ -1368,15 +1717,9 @@ STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 
 });
 STAGES.forEach((s, i) => console.assert(s.count > 0, 'stage enemy count', i + 1));
 console.assert(CONFIG.supply.cap > 0, 'supply config');
-// 시작 화면: 시드(보스 특성 공개) → 난이도 단계 선택
+// 개발용 화면에서만 시드와 난이도를 선택한다.
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-const pre = { seed: '', level: Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0)) };
-for (let lv = 0; lv <= CONFIG.constraints.length; lv++) {
-  const b = document.createElement('button');
-  b.className = 'sub'; b.textContent = lv; b.dataset.lv = lv;
-  b.onclick = () => { pre.level = lv; saveJson(LEVEL_KEY, lv); renderStart(); };
-  $('levels').appendChild(b);
-}
+const pre = { seed: '', level: 0 };
 function renderStart() {
   pre.seed = cleanSeed($('seedIn').value) || '0';
   const traits = rollRun(pre.seed).traits, where = i => i === FINAL ? '최종' : `${i + 1}번`;
@@ -1387,17 +1730,29 @@ function renderStart() {
     || '<label><span><small>제약 없음</small></span></label>';
   $('multText').textContent = `${pre.level}단계 · 클리어 점수 ${Math.round(CONFIG.scoreBase * scoreMult(cons))} · 연승 ${st.cur} (최고 ${st.best})`;
 }
-$('seedIn').value = newSeed();
-$('seedIn').oninput = () => { renderStart(); };
-$('newSeed').onclick = () => { $('seedIn').value = newSeed(); $('seedIn').oninput(); };
-$('go').onclick = () => startRun(pre.seed, pre.level);
-{ const q = parseFloat(new URLSearchParams(location.search).get('diff'));   // ?diff=3 → 시험 난이도 칸을 채움
+if (DEV_UI) {
+  pre.level = Math.min(CONFIG.constraints.length, Math.max(0, +loadJson(LEVEL_KEY) || 0));
+  for (let lv = 0; lv <= CONFIG.constraints.length; lv++) {
+    const b = document.createElement('button');
+    b.className = 'sub'; b.textContent = lv; b.dataset.lv = lv;
+    b.onclick = () => { pre.level = lv; saveJson(LEVEL_KEY, lv); renderStart(); };
+    $('levels').appendChild(b);
+  }
+  $('seedIn').value = newSeed();
+  $('seedIn').oninput = renderStart;
+  $('newSeed').onclick = () => { $('seedIn').value = newSeed(); renderStart(); };
+  const q = parseFloat(new URLSearchParams(location.search).get('diff'));
   $('diffIn').placeholder = CONFIG.baseDifficulty; if (q > 0) $('diffIn').value = q;
   const note = () => { const v = parseFloat($('diffIn').value); $('diffNote').textContent = v > 0 && v !== CONFIG.baseDifficulty ? `기본 ${CONFIG.baseDifficulty} 대신 ${v} · 기록 안 남음` : `기본 ${CONFIG.baseDifficulty}`; };
-  $('diffIn').oninput = note; note(); }
-const best = loadBest();
-$('bestText').textContent = best ? `최고 기록: ${best.score}점 · ${best.level}단계 · 시드 ${best.seed}` : '';
-renderStart();
+  $('diffIn').oninput = note; note();
+  const best = loadBest();
+  $('bestText').textContent = best ? `최고 기록: ${best.score}점 · ${best.level}단계 · 시드 ${best.seed}` : '';
+  $('game').hidden = false;
+  renderStart();
+}
+$('go').onclick = DEV_UI ? () => startRun(pre.seed, pre.level) : () => startRun(newSeed(), 0);
+$('cost').textContent = CONFIG.citizenCost;
+$('bulkN').textContent = CONFIG.citizenBulk;
 state = 'ready';
 renderList();
 requestAnimationFrame(frame);
