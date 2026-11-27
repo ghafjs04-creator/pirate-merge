@@ -495,6 +495,7 @@ function autoSortie() {   // 자동 출전 기준: 체력이 지금 적 한 방�
 }
 const sortieMin = () => sortie || autoSortie();
 const mergeUpTo = () => auto.upTo || sortieMin() - 1;   // 자동 합성 기준: 0(자동)이면 출전 기준 바로 아래까지
+const inGuard = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius);   // 보스가 지키는 영역 (이 안의 유닛을 보스가 침)
 const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
 function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 본진 구역이면 regen.perSec, 밖이면 보상 배율에 따른 계단
   if (Math.hypot(p.x - BX, p.y - BY) < B.regen.radius) return B.regen.perSec;
@@ -795,7 +796,7 @@ function step(dt) {
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
   const fp = frontPoint(frontLv), near = (e, x, y) => Math.hypot(e.x - x, e.y - y) < B.guardRadius;
   const targets = mode === 'attack' ? (active ? enemies.concat(active) : enemies)
-                : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && !inBossZone(e)) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
+                : mode === 'front' ? enemies.filter(e => (near(e, fp.x, fp.y) && (!inBossZone(e) || (e.ranged && !inGuard(e)))) || near(e, BX, BY))   // 전선 주변(보스 영역 안은 쫓지 않음) + 빠져나간 적
                 : enemies.filter(e => near(e, BX, BY));
   const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
   const slots = mode === 'front' ? frontSlots(fp, units.filter(u => !u.order && !u.retreat && u.grade >= sm)) : null;
@@ -850,7 +851,7 @@ function step(dt) {
       if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
     } else {
       const t = nearest(e, prey);
-      if (t && e.ranged && inBossZone(e)) moveTo(e, t.x, t.y, dt);   // 원거리 적은 보스 영역 안에서 쏘지 않고 걸어 나옴 (우리 유닛은 보스 영역 안을 쫓지 않아서, 거기서 쏘면 맞기만 하는 교착)
+      if (t && e.ranged && inGuard(e)) moveTo(e, t.x, t.y, dt);   // 원거리 적은 보스 경계 영역(guardRadius) 안에서 쏘지 않고 걸어 나옴: 거기서 쏘면 우리 유닛이 못 때리는 교착. 쫓지 않는 영역(+chaseMargin)까지 넓히면 영역을 나오자마자 전선에 붙어 근접처럼 됨(플레이 피드백)
       else if (t) fight(e, t, dt, '#ff6b6b');
     }
   }
