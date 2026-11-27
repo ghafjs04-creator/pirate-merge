@@ -112,7 +112,7 @@ const CONFIG = {
     costGrowth: 2,        // 레벨마다 비용 ×2. 한 줄 최대까지 약 8,200으로 예전(40부터 ×1.6, 약 7,300)과 비슷해 후반은 그대로
     maxLevel: 10,
   },
-  potion: { perReward: 15, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 30/60/72/180/420, 어느 지점이든 일반 적 약 25~35마리 값). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
+  potion: { perReward: 8, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 16/32/38/96/224, 지점 수입의 약 2~4%). 15(수입의 6~8%, 7단계 15~20%)도 손이 안 갔음(플레이 피드백). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
 
   // ===== 로그라이크 =====
   // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
@@ -122,7 +122,7 @@ const CONFIG = {
   scoreBase: 100,
   // 전투 제약은 한때 +10%까지 약하게 했다가(봇 기준 7단계를 맞추려고) 사람에겐 7단계도 너무 쉬워서(플레이 피드백) 원래 세기로 되돌림. 절대 난이도는 사람 플레이로 맞춤
   constraints: [
-    { name: '비싼 포션',   desc: '포션 가격 2배', mult: 0.15, apply: g => { g.cfg.potion.perReward *= 2; } },
+    { name: '비싼 포션',   desc: '포션 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.potion.perReward *= 1.5; } },
     { name: '비싼 훈련',   desc: '업그레이드 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.upgrades.baseCost *= 1.5; } },   // 좁은 땅(인구 -5) 대체: 인구를 늘리고 줄이는 효과는 모두 뺌(사용자 결정)
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
