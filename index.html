@@ -82,17 +82,18 @@ const CONFIG = {
     reward: 1.2 / 3,      // 처치 시 미네랄 (× 지점 rewardMul, 소수점도 그대로 쌓임)
     fieldCap: 90,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
     advancePay: 1,        // 조기 진격: 건물을 부술 때 남은 적(안 나온 적 + 살아 있는 일반 적)의 처치 보상을 그 지점 최대 전선 배율 × 이 값으로 바로 지급. 보스를 잡을 힘이면 최대 전선도 지킬 힘이라 '기다렸으면 벌었을 돈'과 같게 → 돈 때문에 보스를 미루는 대기가 사라짐(사용자 결정)
+    ranged: { share: 1 / 3, range: 70, hp: 0.7, atk: 1 },   // 원거리 적: 일반 적의 1/3(모든 지점 같은 비율, 정해진 순서로 고르게, 운 아님), 사거리 70(우리 원거리 90~보다 짧음), 체력 ×0.7, 보상 같음. 근접만이면 원거리 유닛에 닿기 전에 죽어 웨이브가 쉬웠고 농성이 너무 안전했음(플레이 피드백). 보스 영역 안에선 쏘지 않고 걸어 나옴
     locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
   // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림. 3~5번은 인구 고정(확장 지출 약 4,800이 사라짐) 뒤 ×0.8
   // count: 그 지점에서 나오는 일반 적 총수(원작 방식). 1·2번 보상(rewardMul 2·4)은 자동 수입이 하던 몫을 메우려고 올림. 다 나오면 더 안 나오고, 최종 보스 단계에는 일반 적이 없음. 막힌 판은 플레이어가 재시작(패배 처리)
   stages: [
-    { count: 450, pack: 9,  pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
-    { count: 420, pack: 12, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
-    { count: 300, pack: 15, pos: [ 870,  830], buildingHp:  4200, enemyMul: 5.4,  rewardMul: 4.8,   boss: { hp:  8100, atk:  162, reward:  400 } },
-    { count: 300, pack: 18, pos: [ 430,  150], buildingHp: 12000, enemyMul: 9,    rewardMul: 12, boss: { hp: 15600, atk:  270, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
-    { count: 900, pack: 18, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
+    { count: 450, pack: 18, pos: [ 490, 1010], buildingHp:   800, enemyMul: 1.25, rewardMul: 2,   boss: { hp:  1125, atk:   31, reward:   60 } },
+    { count: 420, pack: 24, pos: [ 350,  540], buildingHp:  2500, enemyMul: 4,    rewardMul: 4,   boss: { hp:  4800, atk:  112, reward:  150 } },
+    { count: 300, pack: 30, pos: [ 870,  830], buildingHp:  4200, enemyMul: 5.4,  rewardMul: 4.8,   boss: { hp:  8100, atk:  162, reward:  400 } },
+    { count: 300, pack: 36, pos: [ 430,  150], buildingHp: 12000, enemyMul: 9,    rewardMul: 12, boss: { hp: 15600, atk:  270, reward: 1000 } },   // 4~5번·최종은 4급 위 능력치 ×2에 맞춰 예전의 ×1.2 (처치 보상은 그대로). 센 카드 4장을 뺀 뒤 ×2에서 낮춤
+    { count: 900, pack: 36, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
   ],
   finalBoss: { pos: [1040, 50], hp: 171600, atk: 1200, reward: 0 },   // 성장 ×1.65 뒤 ×0.4, 기능 3종 뒤 체력 ×1.25, 약한 적 많이 뒤 ×1.1
   boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, tauntMargin: 10, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
@@ -482,7 +483,8 @@ function enemyMul() {   // 지점 배율 (시간 강화 없음)
 function spawnEnemy([x, y] = curStage().pos, summoned = false) {   // 성공하면 true. 소환된 졸개는 보상 없음(소환사 보스로 무한히 벌 수 있어서)
   const e = CONFIG.enemy, k = enemyMul();
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return false;   // 필드 상한
-  enemies.push({ hp: e.hp * k, maxHp: e.hp * k, atk: e.atk * k, aps: e.aps, range: e.range, speed: e.speed,
+  const sh = summoned ? 0 : CONFIG.enemy.ranged.share, rg = sh > 0 && Math.floor((spawned + 1) * sh) > Math.floor(spawned * sh), R = CONFIG.enemy.ranged;   // 원거리 적: share 비율로 고르게
+  enemies.push({ hp: e.hp * k * (rg ? R.hp : 1), maxHp: e.hp * k * (rg ? R.hp : 1), atk: e.atk * k * (rg ? R.atk : 1), aps: e.aps, range: rg ? R.range : e.range, speed: e.speed, ranged: rg,
                  summoned, reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 });
   return true;
 }
@@ -818,7 +820,7 @@ function step(dt) {
         return;
       }
     }
-    const t = nearest(u, stay ? baseTargets : targets);
+    const t = (mode === 'front' && !stay && nearest(u, enemies.filter(e => !e.boss && reach(u, e) <= u.range))) || nearest(u, stay ? baseTargets : targets);   // 사거리 안 적 먼저 (보스 영역 근처의 원거리 적도)
     if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
     else if (mode === 'attack') moveTo(u, ...CONFIG.finalBoss.pos, dt);
     else if (mode === 'front' && !stay) moveTo(u, ...(slots.get(u.id) || [fp.x, fp.y]), dt);   // 전선 대기 자리 (frontSlots)
@@ -848,7 +850,8 @@ function step(dt) {
       if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
     } else {
       const t = nearest(e, prey);
-      if (t) fight(e, t, dt, '#ff6b6b');
+      if (t && e.ranged && inBossZone(e)) moveTo(e, t.x, t.y, dt);   // 원거리 적은 보스 영역 안에서 쏘지 않고 걸어 나옴 (우리 유닛은 보스 영역 안을 쫓지 않아서, 거기서 쏘면 맞기만 하는 교착)
+      else if (t) fight(e, t, dt, '#ff6b6b');
     }
   }
 
@@ -947,9 +950,10 @@ function drawUnit(u, top) {
 function drawEnemy(e) {
   if (e.boss) return drawBoss(e);
   const r = e.summoned ? 5 : 6, f = e.face ?? Math.PI / 2, c = Math.cos(f), sn = Math.sin(f);
-  ctx.fillStyle = e.summoned ? '#8e44ad' : '#c62828'; ctx.beginPath();   // 앞이 뾰족한 가시 몸
+  ctx.fillStyle = e.summoned ? '#8e44ad' : e.ranged ? '#ef6c00' : '#c62828'; ctx.beginPath();   // 원거리 적은 주황   // 앞이 뾰족한 가시 몸
   for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, rr = k === 0 ? r * 1.6 : k % 2 ? r * 0.75 : r; ctx.lineTo(e.x + Math.cos(a) * rr * c - Math.sin(a) * rr * sn, e.y + Math.cos(a) * rr * sn + Math.sin(a) * rr * c); }
-  ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a0000'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.closePath(); ctx.fill(); ctx.strokeStyle = e.ranged ? '#ffb74d' : '#3a0000'; ctx.lineWidth = e.ranged ? 2 : 1; ctx.stroke();
+  if (e.ranged) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(e.x - c * r * 1.3, e.y - sn * r * 1.3, 2.2, 0, 7); ctx.fill(); }   // 원거리 적 표시
   if (e.hp < e.maxHp) hpBar(e, '#ff6b6b', 16, r + 7, 3);   // 다친 적만 체력바
 }
 function drawBoss(e) {
