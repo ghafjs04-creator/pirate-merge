@@ -22,6 +22,7 @@ var CARD_PRI = ['전군 정비', '군자금', '저격 훈련', '광역 훈련', 
 var eff = u => ({ d: u.atk * u.aps * upMul(u, 'atk') * (u.grade === LEGEND ? 1 + legendVal('atk') : 1), h: u.hp * upMul(u, 'def'), hm: u.maxHp * upMul(u, 'def') });
 var power = useMax => { let d = 0, h = 0; for (const u of units) { const e = eff(u); d += e.d; h += useMax ? e.hm : e.h; } return d * h; };
 var K = 2.5;
+var UPG_W = {};   // 업그레이드 고를 때 기능별 비용 가중치 (작을수록 먼저 삼, Infinity면 안 삼). 예: {splash: 0.25} 광역 우선, {splash: Infinity} 광역 안 삼
 var bossTerm = e => e ? (e.hp / (1 - e.armor) + e.maxHp * e.regen * 60) * e.atk * e.aps : 0;
 var finalTerm = () => { const t = run.traits[FINAL], f = CONFIG.finalBoss, c = CONFIG.boss;
   return (f.hp * (t.hp || 1) / (1 - (t.armor || 0)) + f.hp * (t.hp || 1) * (t.regen || 0) * 60) * f.atk * (t.atk || 1) * c.aps * (t.aps || 1); };
@@ -37,6 +38,9 @@ var HOLD = () => setMode('hold');   // 공격하지 않을 때의 모드. 전선
 var IDLE = () => {};   // 공격하지 않는 동안 0.5초마다 호출. SMART 참고
 // 전선 봇: 여유 있으면(목표 전투력의 80% 이상, 체력 90% 이상) 전선 3단계, 체력 70% 미만이면 기지로 (덜 조심하면 농성보다 자주 짐)
 var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if (mode !== 'front' || frontLv !== 2) setMode('front', 2); } else if (hpFrac < 0.7 && mode !== 'hold') setMode('hold'); };
+// 전선 봇 2: 평소 전선 2단계, 인구가 차거나 지점의 적을 다 잡으면 본진으로 돌아와 합성 (본진 밖에선 합성이 안 돼서, 이게 없으면 인구가 찬 채로 멈춤)
+// 사용: post에 "IDLE = FRONT2; IDLE();"
+var FRONT2 = () => { const dr = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned)); if (!canSpawn() || dr) { if (mode !== 'hold') setMode('hold'); } else if (mode !== 'front' || frontLv !== 1) setMode('front', 1); };
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   pre.level = consAll ? CONFIG.constraints.length : 0;
@@ -65,7 +69,7 @@ function botRun(maxSecs) {
     auto.upTo = canSpawn() && !PREP ? 0 : 9;   // 평소엔 출전 기준 아래만 합성, 인구가 차거나 보스에 도전하기 전엔 1급까지
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
-    let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k]; if (lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) < best.c)) best = { g, k, c: upCost(lv) }; }
+    let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k], w = UPG_W[g] ?? 1; if (w !== Infinity && lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) * w < best.c * best.w)) best = { g, k, c: upCost(lv), w }; }
     if (best && mineral >= best.c && (best.c <= 0.08 * value || drained)) { mineral -= best.c; levels[best.g][best.k]++; }
   }
   return { t: +(playTime / 60).toFixed(1), state, stage, finalMin: FT === null ? null : +((playTime - FT) / 60).toFixed(1), trait: run.traits[FINAL].name };
