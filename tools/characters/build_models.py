@@ -1,5 +1,4 @@
 """시안 기반 로우폴리 캐릭터를 생성한다. 외부 모델·패키지를 사용하지 않는다."""
-import base64
 import json
 import math
 import struct
@@ -113,7 +112,10 @@ class Model:
         header=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
         header+=b' '*((-len(header))%4)
         glb=struct.pack('<III',0x46546c67,2,28+len(header)+len(binary))+struct.pack('<II',len(header),0x4e4f534a)+header+struct.pack('<II',len(binary),0x004e4942)+binary
-        (OUT/(self.name+'.glb')).write_bytes(glb)
+        folder = OUT / self.name
+        folder.mkdir(parents=True, exist_ok=True)
+        filename = 'prototype.glb' if self.name == 'warrior' else self.name+'.glb'
+        (folder/filename).write_bytes(glb)
         return glb, dict(triangles=sum(len(p['positions'])//9 for p in self.parts),meshes=len(meshes),materials=len(materials),bytes=len(glb),parts=[p['name'] for p in self.parts])
 
 
@@ -261,10 +263,7 @@ def mage():
 if __name__ == '__main__':
     OUT.mkdir(parents=True,exist_ok=True)
     models=[warrior(),sniper(),mage()]
-    stats={};embedded={}
     for m in models:
-        glb,info=m.export();stats[m.name]=info
-        embedded[m.name]=base64.b64encode(glb).decode()
-    (OUT/'models.js').write_text('// GLB 원본과 동일한 바이너리. 파일 직접 열기도 지원한다.\nwindow.CharacterGLB = '+json.dumps(embedded,separators=(',',':'))+';\nwindow.CharacterModelStats = '+json.dumps(stats,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf8')
-    (OUT/'manifest.json').write_text(json.dumps(stats,ensure_ascii=False,indent=2),encoding='utf8')
-    print(json.dumps({k:{x:v for x,v in s.items() if x!='parts'} for k,s in stats.items()},ensure_ascii=False))
+        m.export()
+    from bundle_models import bundle
+    bundle()
