@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해적 키우기</title>
+<script src="assets/characters/models.js"></script>
+<script src="assets/characters/renderer.js"></script>
 <script>
 const DEV_UI = new URL(document.baseURI).searchParams.get('dev') === '1';
 document.documentElement.classList.toggle('simple', !DEV_UI);
@@ -1192,53 +1194,28 @@ function hpBar(a, color, w = 22, dy = 16, h = 4) {
 // ===== 모델링: 캔버스 도형으로 그림 =====
 const unitR = u => 4.5 + u.grade * 0.95;   // 등급이 높을수록 크게 (9급 5.5 … 전설 15)
 const arenaUnitRadius = u => (10 + u.grade * 1.25) * camera.zoom;
-// 전장과 부대원 목록이 같은 그림을 쓴다. 좌표 원점은 몸 중앙, 반지름 기준은 16.
-const unitArt = {
-  warrior: {
-    body: new Path2D('M-14 7 L-16 -1 L-12 -7 L-7 -8 V-14 L-3 -18 H4 L8 -14 V-8 L13 -5 L15 5 L9 8 L8 15 H2 L0 10 L-2 15 H-9 L-10 8 Z'),
-    shade: new Path2D('M-11 0 L-6 -4 L2 0 L1 7 L-8 10 L-10 5 Z M-7 -14 L-3 -18 H4 L8 -14 V-11 H-7 Z'),
-    face: new Path2D('M-6 -11 H7 L5 -5 L1 -3 L-4 -5 Z M-15 1 L-12 0 L-10 5 L-13 7 Z'),
-    gear: new Path2D('M3 -4 L9 -6 L16 -3 L16 4 Q13 11 9 13 Q4 10 2 5 Z'),
-    detail: new Path2D('M9 -3 L12 1 L9 6 L6 1 Z M-5 -14 H7 V-12 H-5 Z'),
-  },
-  splash: {
-    body: new Path2D('M-16 13 L-12 5 L-10 -3 L-10 -11 L-4 -17 L2 -19 L8 -13 L9 -6 L12 1 L9 6 L13 13 L5 16 H-5 Z'),
-    shade: new Path2D('M-12 4 L-5 -5 L1 1 L-4 14 L-14 13 Z M-9 -10 L-4 -17 L2 -19 L8 -13 L6 -9 L2 -14 L-4 -13 Z'),
-    face: new Path2D('M-5 -11 L3 -12 L6 -9 L4 -4 L0 -2 L-5 -6 Z M8 0 H12 V4 H8 Z'),
-    gear: new Path2D('M14 -13 L19 -8 L16 -3 V14 H13 V-3 L10 -8 Z'),
-    detail: new Path2D('M14 -11 L16 -8 L14 -5 L12 -8 Z M-2 1 L2 3 L0 6 L-4 4 Z'),
-  },
-  sniper: {
-    body: new Path2D('M-15 13 L-11 2 L-12 -7 L-8 -14 L-2 -17 L4 -15 L8 -10 L5 -5 L9 0 L5 6 L8 14 H2 L-1 8 L-3 14 Z'),
-    shade: new Path2D('M-15 13 L-10 1 L-6 -3 L0 0 L-4 12 Z M-11 -8 L-8 -14 L-2 -17 L4 -15 L7 -11 L1 -12 L-5 -10 Z'),
-    face: new Path2D('M-4 -10 L5 -11 L6 -7 L3 -3 L-2 -4 Z M5 0 L9 -2 L11 0 L9 3 L6 3 Z'),
-    gear: new Path2D('M12 -15 Q25 -4 14 13 L11 12 Q20 -2 10 -13 Z M11 -13 L12 -13 L13 11 H12 Z'),
-    detail: new Path2D('M-3 -2 H15 V-4 L20 -1 L15 2 V0 H-3 Z'),
-  },
-};
+// 실제 GLB를 WebGL로 그린 방향별 캐시를 전장과 부대원 목록에서 공유한다.
+let characterRenderer = null;
+try { characterRenderer = new CharacterRenderer(); }
+catch (error) {
+  const notice = document.createElement('p');
+  notice.textContent = error.message;
+  $('start').appendChild(notice);
+  $('go').disabled = true;
+}
+const characterRole = group => group === 'splash' ? 'mage' : group;
 function drawUnitModel(paint, unit, x, y, radius, glow = 0) {
-  const art = unitArt[unit.group], grade = CONFIG.grades[unit.grade - 1], scale = radius / 16;
+  if (!characterRenderer) return;
+  const role = characterRole(unit.group);
+  const angle = unit.face == null ? -0.35 : Math.atan2(Math.cos(unit.face), -Math.sin(unit.face) / CAMERA.tilt);
+  const image = characterRenderer.sprite(role, angle);
+  const height = radius * 4.9, width = height * 0.75;
+  // 모델 발바닥은 256px 렌더의 y=215에 투영된다.
+  const footY = y + radius * 0.72;
   paint.save();
-  paint.translate(x, y);
-  paint.scale(Math.cos(unit.face ?? 0) < 0 ? -scale : scale, scale);
-  paint.lineJoin = 'round';
-  paint.lineWidth = 2.5;
-  paint.strokeStyle = '#0a1319';
-  paint.fillStyle = grade.color;
-  paint.shadowColor = grade.color;
+  paint.shadowColor = CONFIG.grades[unit.grade - 1].color;
   paint.shadowBlur = glow;
-  paint.fill(art.body);
-  paint.shadowBlur = 0;
-  paint.stroke(art.body);
-  paint.fillStyle = '#263741';
-  paint.fill(art.shade);
-  paint.fillStyle = '#ffe1b6';
-  paint.fill(art.face);
-  paint.fillStyle = CONFIG.groups[unit.group].color;
-  paint.fill(art.gear);
-  paint.stroke(art.gear);
-  paint.fillStyle = '#fff2d5';
-  paint.fill(art.detail);
+  paint.drawImage(image, x-width/2, footY-height*0.84, width, height);
   paint.restore();
 }
 function renderRoster() {
@@ -1256,7 +1233,7 @@ function renderRoster() {
     row.innerHTML = '<canvas class="roster-portrait" width="76" height="76" aria-hidden="true"></canvas><span><b></b> · <span></span></span>';
     row.querySelector('b').textContent = grade.name;
     row.querySelector('span span').textContent = CONFIG.groups[unit.group].label;
-    drawUnitModel(row.firstElementChild.getContext('2d'), unit, 37, 38, 27);
+    drawUnitModel(row.firstElementChild.getContext('2d'), unit, 38, 54, 19);
     return row;
   }));
   $('rosterCount').textContent = `${units.length} / ${popCap()}`;
@@ -1490,7 +1467,7 @@ function drawArena() {
       drawUnitModel(ctx, actor, actor.x, y, r, actor.grade === LEGEND ? 11 : 0);
       if (actor.hp < actor.maxHp || isVital(actor, top)) {
         const color = actor.hp < actor.maxHp * B.vital.below ? '#ee826b' : '#87d4ac';
-        hpBar({ ...actor, y }, color, r * 1.8 / zoom, r * 1.35, 3);
+        hpBar(actor, color, r * 1.8 / zoom, r * 4, 3);
       }
     }
   }
@@ -1788,9 +1765,10 @@ function inspectArenaUnit(point) {
   let best = null, bestHit = 1;
   for (const unit of units) {
     const r = arenaUnitRadius(unit);
-    // 캐릭터 그림은 발 위치보다 위에 그리므로, 역변환 전에 그 높이를 보정한다.
-    const world = screenToWorld(point.x, point.y + r * 0.72);
-    const hit = dist(world, unit) * camera.view.scale / r;
+    // 모델의 몸 중앙을 발 위치로 보정해 현재 카메라로 역투영한다.
+    const world = screenToWorld(point.x, point.y + r * 1.8);
+    const projected = worldToScreen(world.x, world.y), foot = worldToScreen(unit.x, unit.y);
+    const hit = Math.hypot((projected.x-foot.x)/(r*1.3), (projected.y-foot.y)/(r*2));
     if (hit < bestHit) { best = unit; bestHit = hit; }
   }
   $('rosterList').querySelector('.inspected')?.classList.remove('inspected');

@@ -1,6 +1,6 @@
 # 해적 키우기 (웹 게임)
 
-스타크래프트1 유즈맵 "당첨된 해적 키우기"를 모티브로 만든 HTML/JS 웹 게임이에요. 게임 전체가 `index.html` 한 파일이라 설치 없이 브라우저로 열면 바로 할 수 있어요.
+스타크래프트1 유즈맵 "당첨된 해적 키우기"를 모티브로 만든 HTML/JS 웹 게임이에요. 게임 로직은 `index.html`에 있고, 3D 캐릭터 파일은 `assets/characters/`에 있어요. 저장소 전체를 내려받으면 브라우저에서 바로 열 수 있어요.
 
 ## 플레이 방법
 
@@ -42,6 +42,12 @@
 - `CONFIG.world`의 `minX`, `minY`, `maxX`, `maxY`는 월드 외곽 좌표예요. `tileSize`는 지형 타일의 한 변 길이예요.
 - `CONFIG.battle.bounds`의 `behindBase`와 `beyondTarget`은 본진 뒤와 보스 지점 너머의 길이예요. `halfWidth`는 두 지점을 잇는 축에서 좌우로 갈 수 있는 거리예요. `stages[i].bounds` 또는 `finalBoss.bounds`에 지점별 값을 지정할 수 있어요. 생략한 값은 공통 설정을 따라요.
 - `CONFIG.camera`의 `minZoom`과 `maxZoom`은 지점별 기본 배율(1.0) 기준이에요. `fitPadding`은 기본 배율에서 전투 경계와 화면 가장자리 사이의 여백이에요. `wheelSensitivity`는 휠 감도, `zoomResponse`는 보간 속도, `tilt`는 투영의 세로 압축 비율이에요. `dragThreshold`는 클릭과 드래그를 구분하는 거리(CSS px)예요. 기본 배율의 전투 시야가 이동 가능 범위가 되며, 축소하면 이 범위에 맞춰 중심이 조정돼요.
+
+### 3D 캐릭터
+
+- `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. GLB는 같은 폴더의 `warrior.glb`, `sniper.glb`, `mage.glb`예요. WebGL을 지원하는 브라우저가 필요해요.
+- `python tools/characters/build_models.py`로 모델과 인게임용 바이너리 묶음(`models.js`), 메시 통계(`manifest.json`)를 함께 재생성해요. 장비는 GLB 안의 개별 메시로 관리해요.
+- 레퍼런스 원본은 `references/characters/`, 검토 이미지와 적용 방식은 `docs/character-previews/`와 `docs/character-models.md`에 있어요.
 
 ### 밸런스 측정 (봇)
 판단은 봇 60판 기준으로 해요(20판은 ±5판씩 흔들려요).
