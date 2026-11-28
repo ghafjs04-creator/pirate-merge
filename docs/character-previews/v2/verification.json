@@ -1,0 +1,426 @@
+{
+  "baselineCommit": "8536e3f",
+  "structural": {
+    "loop": 2.1684043662894182e-18,
+    "skinned": true,
+    "finite": true,
+    "physical": [
+      4.6325,
+      5.44,
+      6.2475,
+      7.055000000000001,
+      7.8625,
+      8.67,
+      9.4775,
+      10.285,
+      11.0925,
+      11.9,
+      12.7075
+    ],
+    "visualRatio": 1.4,
+    "inverseError": 4.263256414560601e-14,
+    "glError": 0
+  },
+  "gameplayEqual": true,
+  "cameraChecks": {
+    "fixedAtDefault": true,
+    "zoomed": 2.4,
+    "panned": true,
+    "selection": true,
+    "restored": true
+  },
+  "animationState": {
+    "attackStart": "Attack",
+    "attackEnd": "Idle",
+    "distanceWalk": true,
+    "blend": true,
+    "phase": 0.8885438200000007
+  },
+  "previewChecks": [
+    {
+      "role": "warrior",
+      "glError": 0
+    },
+    {
+      "role": "warriorV1",
+      "glError": 0
+    },
+    {
+      "role": "sniper",
+      "glError": 0
+    },
+    {
+      "role": "mage",
+      "glError": 0
+    }
+  ],
+  "liveLoop": {
+    "text": "개발 장면 · 162 FPS · 프레임 6.1/6.2ms(중앙/P95) · 캐시 98.0% · 16.1MiB(픽셀)",
+    "samples": 130
+  },
+  "scenarios": [
+    {
+      "count": 1,
+      "stage": 0,
+      "zoom": 1,
+      "actual": 1,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "count": 1,
+      "stage": 0,
+      "zoom": 2.4,
+      "actual": 1,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 25.155776575230416,
+      "glError": 0
+    },
+    {
+      "count": 1,
+      "stage": 5,
+      "zoom": 1,
+      "actual": 1,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 7.56,
+      "glError": 0
+    },
+    {
+      "count": 1,
+      "stage": 5,
+      "zoom": 2.4,
+      "actual": 1,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 18.144,
+      "glError": 0
+    },
+    {
+      "count": 10,
+      "stage": 0,
+      "zoom": 1,
+      "actual": 10,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "count": 10,
+      "stage": 0,
+      "zoom": 2.4,
+      "actual": 10,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 25.155776575230416,
+      "glError": 0
+    },
+    {
+      "count": 10,
+      "stage": 5,
+      "zoom": 1,
+      "actual": 10,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 7.56,
+      "glError": 0
+    },
+    {
+      "count": 10,
+      "stage": 5,
+      "zoom": 2.4,
+      "actual": 10,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 18.144,
+      "glError": 0
+    },
+    {
+      "count": 20,
+      "stage": 0,
+      "zoom": 1,
+      "actual": 20,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "count": 20,
+      "stage": 0,
+      "zoom": 2.4,
+      "actual": 20,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 25.155776575230416,
+      "glError": 0
+    },
+    {
+      "count": 20,
+      "stage": 5,
+      "zoom": 1,
+      "actual": 20,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 7.56,
+      "glError": 0
+    },
+    {
+      "count": 20,
+      "stage": 5,
+      "zoom": 2.4,
+      "actual": 20,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 18.144,
+      "glError": 0
+    },
+    {
+      "count": 40,
+      "stage": 0,
+      "zoom": 1,
+      "actual": 40,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "count": 40,
+      "stage": 0,
+      "zoom": 2.4,
+      "actual": 40,
+      "enemies": 91,
+      "fit": 0.6388768654026772,
+      "radius": 25.155776575230416,
+      "glError": 0
+    },
+    {
+      "count": 40,
+      "stage": 5,
+      "zoom": 1,
+      "actual": 40,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 7.56,
+      "glError": 0
+    },
+    {
+      "count": 40,
+      "stage": 5,
+      "zoom": 2.4,
+      "actual": 40,
+      "enemies": 91,
+      "fit": 0.3382062586109775,
+      "radius": 18.144,
+      "glError": 0
+    }
+  ],
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "dpr": 1,
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "maxVertexUniforms": 4095
+  },
+  "benchmarks": [
+    {
+      "label": "8536e3f 원본 렌더러 15/24",
+      "frames": 570,
+      "fps": 165.01172451726833,
+      "frameMedianMs": 6.099999999999909,
+      "frameP95Ms": 6.199999999999818,
+      "drawMedianMs": 1,
+      "drawP95Ms": 1.5999999940395355,
+      "cache": {
+        "hits": 23972,
+        "misses": 28,
+        "generatedMs": 25.500000089406967,
+        "maxMissMs": 2.0999999940395355,
+        "hitRate": 0.9988333333333334,
+        "entries": 28,
+        "pixelBytes": 5505024
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "기존 15/24",
+      "frames": 570,
+      "elapsedMs": 3719.800000011921,
+      "fps": 161.05334538878844,
+      "frameMedianMs": 6.099999999999454,
+      "frameP95Ms": 6.200000000000273,
+      "drawMedianMs": 0.9000000059604645,
+      "drawP95Ms": 1.5,
+      "cache": {
+        "hits": 23789,
+        "misses": 211,
+        "generatedMs": 35.00000014901161,
+        "maxMissMs": 1.300000011920929,
+        "hitRate": 0.9912083333333334,
+        "entries": 211,
+        "pixelBytes": 41484288
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "V2 15/24",
+      "frames": 570,
+      "elapsedMs": 3682.4000000059605,
+      "fps": 163.00151562812775,
+      "frameMedianMs": 6.099999999999454,
+      "frameP95Ms": 6.199999999999818,
+      "drawMedianMs": 0.9000000059604645,
+      "drawP95Ms": 1.4000000059604645,
+      "cache": {
+        "hits": 23811,
+        "misses": 189,
+        "generatedMs": 49.599999845027924,
+        "maxMissMs": 2.5999999940395355,
+        "hitRate": 0.992125,
+        "entries": 189,
+        "pixelBytes": 37158912
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "V2 30/48",
+      "frames": 570,
+      "elapsedMs": 3772.5999999940395,
+      "fps": 158.87616021406475,
+      "frameMedianMs": 6.099999999998545,
+      "frameP95Ms": 6.200000000000728,
+      "drawMedianMs": 0.9000000059604645,
+      "drawP95Ms": 1.300000011920929,
+      "cache": {
+        "hits": 23661,
+        "misses": 339,
+        "generatedMs": 98.50000005960464,
+        "maxMissMs": 1.9000000059604645,
+        "hitRate": 0.985875,
+        "entries": 256,
+        "pixelBytes": 50331648
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "V2 30/48 Idle 최종 지점",
+      "frames": 570,
+      "fps": 165.0069476609541,
+      "frameMedianMs": 6.099999999998545,
+      "frameP95Ms": 6.199999999998909,
+      "drawMedianMs": 0.9000000059604645,
+      "drawP95Ms": 1.2000000178813934,
+      "cache": {
+        "hits": 23916,
+        "misses": 84,
+        "generatedMs": 16.799999922513962,
+        "maxMissMs": 1.2000000178813934,
+        "hitRate": 0.9965,
+        "entries": 84,
+        "pixelBytes": 16515072
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "V2 30/48 Attack 최종 지점",
+      "frames": 570,
+      "fps": 165.0069476609541,
+      "frameMedianMs": 6.099999999998545,
+      "frameP95Ms": 6.200000000000728,
+      "drawMedianMs": 0.9000000059604645,
+      "drawP95Ms": 1.4000000059604645,
+      "cache": {
+        "hits": 23986,
+        "misses": 14,
+        "generatedMs": 10.099999994039536,
+        "maxMissMs": 1.399999976158142,
+        "hitRate": 0.9994166666666666,
+        "entries": 14,
+        "pixelBytes": 2752512
+      },
+      "jsHeapBytes": 14300000
+    },
+    {
+      "label": "V2 30/48 MixedTurn 최종 지점",
+      "frames": 570,
+      "fps": 165.01172451726836,
+      "frameMedianMs": 6.099999999998545,
+      "frameP95Ms": 6.200000000000728,
+      "drawMedianMs": 1.5999999940395355,
+      "drawP95Ms": 3.2999999821186066,
+      "cache": {
+        "hits": 22622,
+        "misses": 1378,
+        "generatedMs": 490.59999990463257,
+        "maxMissMs": 2.699999988079071,
+        "hitRate": 0.9425833333333333,
+        "entries": 256,
+        "pixelBytes": 50331648
+      },
+      "jsHeapBytes": 14300000
+    }
+  ],
+  "errors": [],
+  "models": {
+    "warrior": {
+      "file": "warrior/warrior_v2.glb",
+      "triangles": 2863,
+      "meshes": 3,
+      "materials": 11,
+      "nodes": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Attack"
+      ],
+      "skins": 1,
+      "joints": 20,
+      "sha256": "fbcfeee43e728d44615fad87ef20bb2df243eab04d463939e208d7f31557ab63",
+      "bytes": 463676
+    },
+    "warriorV1": {
+      "file": "warrior/warrior_animated.glb",
+      "triangles": 1830,
+      "meshes": 17,
+      "materials": 14,
+      "nodes": 18,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Attack"
+      ],
+      "skins": 0,
+      "joints": 0,
+      "sha256": "9ea4eb5006e1c10a8ff93e7c04a06a57addef2272a2395bc7af2a5c4034b24b3",
+      "bytes": 231472
+    },
+    "sniper": {
+      "file": "sniper/sniper.glb",
+      "triangles": 1438,
+      "meshes": 63,
+      "materials": 10,
+      "nodes": 66,
+      "animations": [],
+      "skins": 0,
+      "joints": 0,
+      "sha256": "bee71f43a87e128a1e2f0f752b9839b519d4718092001f72ccd06c6aab6b6231",
+      "bytes": 137204
+    },
+    "mage": {
+      "file": "mage/mage.glb",
+      "triangles": 1492,
+      "meshes": 53,
+      "materials": 10,
+      "nodes": 56,
+      "animations": [],
+      "skins": 0,
+      "joints": 0,
+      "sha256": "ec12f8689988195f8a10559ccde0880645215fa502204511f46c4f95a002ec26",
+      "bytes": 136420
+    }
+  }
+}
