@@ -535,8 +535,10 @@ let dragMode = 'camera';
 let mineral = CONFIG.startMineral;
 let units = [];          // 아군 (전장 위 유닛 = 목록의 유닛)
 const unitMotion = new WeakMap();   // 시각 상태는 전투 데이터와 별도로 관리한다.
+const artLab={enabled:!DEV_UI&&new URL(location.href).searchParams.get('artTest')==='1',time:0,motion:'Idle',legacy:false};
 function motionOf(unit) {
-  if (!unitMotion.has(unit)) unitMotion.set(unit, { moving:false, attackAt:-Infinity, clip:'Idle', since:0 });
+  if (!unitMotion.has(unit)) unitMotion.set(unit, { moving:false, lastMoveAt:-Infinity, distance:0,
+    attackAt:-Infinity, clip:'Idle', since:0, time:0, phase:((unit.id||0)*.61803398875)%1 });
   return unitMotion.get(unit);
 }
 let enemies = [];        // 일반 적 + 보스
@@ -707,7 +709,7 @@ function spawnBoss(i) { // i === FINAL 이면 최종 보스
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const radOf = o => o.body || (o.id ? unitR(o) * 0.85 : 6);   // 겹침 반지름: 보스는 몸집, 유닛은 그려진 크기(등급이 높을수록 큼), 적은 6
+const radOf = o => o.body || (o.id ? unitR(o) * 0.85 : 6);   // 기존 물리 반경. V2 모델의 표시 크기와 분리한다.
 const reach = (a, t) => dist(a, t) - radOf(t) + 6;   // 사거리 판정 거리: 대상 몸 가장자리 기준(일반 대상은 예전과 같음). 보스 판정이 일반 유닛과 같아 근접 유닛이 6~13마리밖에 못 붙던 문제(플레이 피드백)
 function nearest(a, list) {
   let best = null, bd = Infinity;
@@ -721,7 +723,10 @@ function moveTo(a, x, y, dt) {
   const s = Math.min(d, a.speed * dt);
   a.x += dx / d * s; a.y += dy / d * s; a.face = Math.atan2(dy, dx);   // face: 그림에서 바라보는 방향
   if (!DEV_UI) confineToBattle(a);
-  if (a.id && (a.x !== previousX || a.y !== previousY)) motionOf(a).moving = true;
+  if (a.id && (a.x !== previousX || a.y !== previousY)) {
+    const motion=motionOf(a);motion.moving=true;motion.lastMoveAt=playTime;
+    motion.distance+=Math.hypot(a.x-previousX,a.y-previousY);
+  }
 }
 function fight(a, t, dt, color) {
   if (reach(a, t) > a.range) return moveTo(a, t.x, t.y, dt);
@@ -1206,9 +1211,10 @@ function hpBar(a, color, w = 22, dy = 16, h = 4) {
   ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, h);
   ctx.fillStyle = color;   ctx.fillRect(a.x - w / 2, a.y - dy, w * Math.max(0, a.hp / a.maxHp), h);
 }
-// ===== 모델링: 캔버스 도형으로 그림 =====
-const unitR = u => 4.5 + u.grade * 0.95;   // 등급이 높을수록 크게 (9급 5.5 … 전설 15)
+// ===== 모델 표시와 기존 물리 반경 =====
+const unitR = u => 4.5 + u.grade * 0.95;   // 충돌·사거리·대형에서 사용하는 기존 반경을 보존한다.
 const arenaUnitRadius = u => {
+  if(artLab?.legacy)return (10+u.grade*1.25)*camera.zoom;
   const art=CONFIG.characterArt;
   const fit=Math.max(art.minFitCompensation,Math.min(art.maxFitCompensation,camera.fitScale/art.referenceFitScale));
   return art.baseRadius*art.gradeScale[u.grade-1]*fit*camera.zoom;
@@ -1225,28 +1231,51 @@ catch (error) {
 const characterRole = group => group === 'splash' ? 'mage' : group;
 function characterPose(unit) {
   const source = unit.source || unit, motion = motionOf(source), role = characterRole(unit.group);
-  const animations = characterRenderer.models[role].scene.animations;
+  const animations = characterRenderer.models[artLab.legacy&&role==='warrior'?'warriorV1':role].scene.animations;
   if (!animations.length) return {clip:'Idle',time:0};
-  const attackPeriod = 1/source.aps, attackAge = playTime-motion.attackAt;
-  const clip = motion.moving ? 'Walk' : attackAge < attackPeriod ? 'Attack' : 'Idle';
-  if (motion.clip !== clip) { motion.clip=clip; motion.since=playTime; }
+  const art=CONFIG.characterArt,attackAge=playTime-motion.attackAt;
+  const attackLength=Math.min(art.attackSeconds,1/source.aps);
+  const clip = artLab?.enabled ? artLab.motion : attackAge<attackLength ? 'Attack' :
+    motion.moving||playTime-motion.lastMoveAt<art.stopGrace ? 'Walk' : 'Idle';
+  if (motion.clip !== clip) {
+    motion.from={clip:motion.clip,time:motion.time};motion.clip=clip;motion.since=playTime;
+  }
   const animation = animations.find(a=>a.name===clip);
-  const time = clip==='Attack' ? Math.max(0,attackAge)/attackPeriod*animation.duration : (playTime-motion.since)%animation.duration;
-  return {clip,time};
+  const clock=artLab?.enabled?artLab.time:playTime;
+  const time = clip==='Attack' ? (artLab?.enabled?clock%art.attackSeconds:Math.max(0,attackAge))/attackLength*animation.duration :
+    clip==='Walk' ? ((motion.distance/characterStride(source)+motion.phase)%1)*animation.duration :
+    (clock+motion.phase*animation.duration)%animation.duration;
+  motion.time=time;
+  const amount=Math.min(1,(playTime-motion.since)/art.blendSeconds);
+  return {clip,time,blend:!artLab?.enabled&&motion.from&&amount<1?{...motion.from,amount}:null};
+}
+function characterStride(unit) {
+  const art=CONFIG.characterArt,fit=camera.fitScale/art.referenceFitScale;
+  const compensation=Math.max(art.minFitCompensation,Math.min(art.maxFitCompensation,fit));
+  return art.strideWorld*art.gradeScale[unit.grade-1]*compensation/fit;
 }
 function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false) {
   if (!characterRenderer) return;
-  const role = characterRole(unit.group);
-  const angle = unit.face == null ? -0.35 : Math.atan2(Math.cos(unit.face), -Math.sin(unit.face) / CAMERA.tilt);
+  let role = characterRole(unit.group);
+  if(artLab?.legacy&&role==='warrior')role='warriorV1';
+  let angle = unit.face == null ? -0.35 : Math.atan2(Math.cos(unit.face), -Math.sin(unit.face) / CAMERA.tilt);
   const pose = portrait ? {clip:'Idle',time:0} : characterPose(unit);
-  const image = characterRenderer.sprite(role, angle, pose.clip, pose.time);
+  if(!portrait){
+    const motion=motionOf(unit.source||unit),now=artLab?.enabled?artLab.time:playTime;
+    const dt=Math.max(0,now-(motion.turnAt??now));motion.turnAt=now;
+    const delta=Math.atan2(Math.sin(angle-(motion.angle??angle)),Math.cos(angle-(motion.angle??angle)));
+    motion.angle=(motion.angle??angle)+delta*(1-Math.exp(-CONFIG.characterArt.turnResponse*dt));angle=motion.angle;
+  }
+  const image = characterRenderer.sprite(role, angle, pose.clip, pose.time,pose.blend);
   const height = radius * 4.9, width = height * 0.75;
-  // 모델 발바닥은 256px 렌더의 y=215에 투영된다.
+  // 긴 장비를 포함하는 모델별 프레이밍에도 발바닥 원점을 지면에 맞춘다.
   const footY = y + radius * 0.72;
+  const modelScale=characterRenderer.models[role].scene.doc.extras?.renderScale??1;
+  const footFraction=.5+Math.cos(.51)*1.32*.59*modelScale/2;
   paint.save();
   paint.shadowColor = CONFIG.grades[unit.grade - 1].color;
   paint.shadowBlur = glow;
-  paint.drawImage(image, x-width/2, footY-height*0.84, width, height);
+  paint.drawImage(image, x-width/2, footY-height*footFraction, width, height);
   paint.restore();
 }
 function renderRoster() {
@@ -1590,7 +1619,7 @@ function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
 let lastMergeWhy = null;
 function renderHud() {
   $('mineral').textContent = Math.floor(mineral);
-  $('buy').disabled = mineral < CONFIG.citizenCost || !canSpawn();
+  $('buy').disabled = artLab.enabled || mineral < CONFIG.citizenCost || !canSpawn();
   if (!DEV_UI) return;
   renderListHp();
   { const a = autoSortie(), o = $('sortie').options[0], txt = `자동 (${gradeName(a)} 이상)`;   // 자동 출전 기준 표시, 바뀌면 전선일 때 알림
@@ -1880,10 +1909,12 @@ $('shopClose').onclick = () => { $('shop').hidden = true; };
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);   // 탭이 멈췄다 돌아와도 한 번에 0.1초까지만 진행
-  step(dt);
+  if(artLab.enabled)updateArtLab(dt);else step(dt);
   if (!DEV_UI) updateCamera(dt);
   last = now;
+  const drawing=artLab.enabled?performance.now():0;
   draw();
+  if(artLab.enabled)recordArtFrame(now,performance.now()-drawing);
   renderHud();
   requestAnimationFrame(frame);
 }
@@ -1963,6 +1994,83 @@ $('cost').textContent = CONFIG.citizenCost;
 $('bulkN').textContent = CONFIG.citizenBulk;
 state = 'ready';
 renderList();
+// 주소에 ?artTest=1이 있을 때만 실행하는 렌더링 전용 시험 장면. 전적을 저장하지 않는다.
+function buildArtLab(options={}) {
+  if(!artLab.enabled)return;
+  if(!run){run={seed:'전사V2',level:0,constraints:[],mult:1,traits:rollRun('전사V2').traits,cards:[],test:true};
+    rngs=Object.fromEntries(['merge','unit','gacha','pos'].map(t=>[t,rngFor('전사V2',t)]));}
+  const settings=artLab.settings={count:40,role:'mixed',grades:'mixed',enemies:90,stage:0,zoom:1,...artLab.settings,...options};
+  for(const [key,value] of Object.entries(settings)){
+    const select=document.querySelector(`#artLabControls [data-key="${key}"]`);if(select)select.value=String(value);
+  }
+  stage=settings.stage;beginBattleView();camera.zoom=camera.targetZoom=settings.zoom;constrainBattlePan();refreshCameraView();
+  units=[];enemies=[];flashes=[];nextId=1;artLab.time=0;
+  const area=camera.area,center=fromBattle(area,(area.minAlong+area.maxAlong)*.5,0);
+  for(let i=0;i<settings.count;i++){
+    const grade=settings.grades==='mixed'?i%11+1:Number(settings.grades);
+    const along=(Math.floor(i/8)-2)*32,across=(i%8-3.5)*32;
+    const p={x:center.x+area.fx*along-area.fy*across,y:center.y+area.fy*along+area.fx*across};
+    const u=makeUnit(grade,p.x,p.y);u.group=settings.role==='mixed'?['warrior','sniper','splash'][i%3]:settings.role;
+    u.hp=u.maxHp*.8;u.face=Math.atan2(area.fy,area.fx);units.push(u);
+    u.labStart={...p};
+  }
+  for(let i=0;i<settings.enemies;i++){
+    const p=fromBattle(area,Math.min(area.maxAlong-20,(area.minAlong+area.maxAlong)*.5+115+Math.floor(i/15)*14),(i%15-7)*15);
+    spawnEnemy([p.x,p.y]);
+  }
+  spawnBoss(stage);
+  state='play';
+  $('start').hidden=true;$('game').hidden=false;$('roster').hidden=false;$('bossProgress').hidden=false;
+  $('rosterList').replaceChildren();renderList();renderBossProgress();characterRenderer.cache.clear();characterRenderer.resetMetrics();
+}
+function updateArtLab(dt) {
+  artLab.time+=dt;
+  for(const u of units){
+    const m=motionOf(u);
+    if(artLab.motion==='Walk'){
+      m.distance+=u.speed*dt;
+      const shift=Math.sin(artLab.time*.65)*35;
+      u.x=u.labStart.x+camera.area.fx*shift;u.y=u.labStart.y+camera.area.fy*shift;
+      u.face=Math.atan2(camera.area.fy,camera.area.fx)+(Math.cos(artLab.time*.65)<0?Math.PI:0);
+    }
+  }
+}
+function recordArtFrame(now,drawMs){
+  const samples=artLab.samples??=[];
+  if(artLab.lastFrame!=null)samples.push({frame:now-artLab.lastFrame,draw:drawMs});artLab.lastFrame=now;
+  if(samples.length>300)samples.shift();
+  if(now-(artLab.lastReport??0)<500||samples.length<2)return;artLab.lastReport=now;
+  const sorted=samples.map(s=>s.frame).sort((a,b)=>a-b),q=p=>sorted[Math.floor((sorted.length-1)*p)];
+  const cache=characterRenderer.stats(),fps=1000/(samples.reduce((s,v)=>s+v.frame,0)/samples.length);
+  const output=document.querySelector('#artLabControls output');
+  if(output)output.textContent=`개발 장면 · ${fps.toFixed(0)} FPS · 프레임 ${q(.5).toFixed(1)}/${q(.95).toFixed(1)}ms(중앙/P95) · 캐시 ${(cache.hitRate*100).toFixed(1)}% · ${(cache.pixelBytes/1048576).toFixed(1)}MiB(픽셀)`;
+}
+if(artLab.enabled){
+  const panel=document.createElement('aside');panel.id='artLabControls';
+  panel.style.cssText='position:fixed;left:12px;bottom:12px;z-index:50;max-width:760px;padding:10px;background:#142128ed;border:1px solid #71817e;border-radius:8px;color:#eee;font:12px system-ui;display:flex;gap:8px;flex-wrap:wrap';
+  const controls=[['병력','count',[1,10,20,40]],['직업','role',[['mixed','혼합'],['warrior','전사'],['sniper','저격수'],['splash','광역']]],
+    ['등급','grades',[['mixed','혼합'],[1,'9급'],[9,'1급'],[11,'전설']]],['적','enemies',[0,90]],['지점','stage',[[0,'1번'],[5,'최종']]],['배율','zoom',[[1,'기본'],[2.4,'최대']]],
+    ['동작','motion',[['Idle','대기'],['Walk','이동'],['Attack','공격']]],['표시','legacy',[[false,'V2'],[true,'기존']]],['포즈/초','poseFPS',[15,30]],['방향','directions',[24,48]],['캐시','maxEntries',[192,256,512]]];
+  for(const [title,key,values] of controls){
+    const label=document.createElement('label');label.textContent=title+' ';const select=document.createElement('select');
+    for(const entry of values){const [value,text]=Array.isArray(entry)?entry:[entry,entry];const option=new Option(text,String(value));select.add(option);}
+    select.dataset.key=key;select.value=String(({count:40,enemies:90,stage:0,zoom:1,poseFPS:30,directions:48,maxEntries:256,legacy:false,motion:'Idle',grades:'mixed',role:'mixed'})[key]);
+    select.onchange=()=>{
+      if(key==='motion')artLab.motion=select.value;
+      else if(key==='legacy'){
+        artLab.legacy=select.value==='true';characterRenderer.configure({poseFPS:artLab.legacy?15:30,directions:artLab.legacy?24:48});
+        panel.querySelector('[data-key="poseFPS"]').value=characterRenderer.settings.poseFPS;
+        panel.querySelector('[data-key="directions"]').value=characterRenderer.settings.directions;
+        $('rosterList').replaceChildren();
+      }else if(['poseFPS','directions','maxEntries'].includes(key))characterRenderer.configure({[key]:Number(select.value)});
+      else buildArtLab({[key]:['count','enemies','stage','zoom'].includes(key)?Number(select.value):select.value});
+      characterRenderer.cache.clear();renderList();
+    };label.append(select);panel.append(label);
+  }
+  const info=document.createElement('output');info.textContent='개발용 렌더링 장면 · 전투 판정/전적 미실행';panel.append(info);
+  document.body.append(panel);buildArtLab();
+  for(const id of ['buy','attack','hold','autoOn'])if($(id))$(id).disabled=true;
+}
 requestAnimationFrame(frame);
 </script>
 </body>
