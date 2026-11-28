@@ -171,7 +171,7 @@ const CONFIG = {
     tilt: 0.49,           // 쿼터뷰 세로 압축
     minZoom: 0.8, maxZoom: 2.4, fitPadding: 56,
     wheelSensitivity: 0.0016, zoomResponse: 14,
-    edgeWidth: 20, edgeSpeed: 300,   // CSS 픽셀 기준 감지 폭과 초당 이동 속도
+    dragThreshold: 6,   // 클릭과 드래그를 구분하는 거리 (CSS px)
   },
   battle: {
     size: 1200,           // 기존 개발용 전장 한 변과 이동 경계(px)
@@ -1112,7 +1112,7 @@ const field = $('field'), ctx = field.getContext('2d');
 const DPR = Math.min(2, window.devicePixelRatio || 1);
 const VIEWPORT = { width: 840, height: 540, fortOffset: { x: 34, y: 21 } };
 const CAMERA = CONFIG.camera, WORLD = CONFIG.world;
-const camera = { x: 0, y: 0, zoom: 1, targetZoom: 1, locked: false, area: null, view: null, edgePointer: null };
+const camera = { x: 0, y: 0, zoom: 1, targetZoom: 1, locked: false, area: null, view: null };
 field.width = (DEV_UI ? V : VIEWPORT.width) * DPR;
 field.height = (DEV_UI ? V : VIEWPORT.height) * DPR;
 
@@ -1138,7 +1138,7 @@ function beginBattleView() {
   // 배율 1일 때 화면 전체를 역변환한 월드 좌표의 반폭과 반높이.
   const halfX = (Math.abs(d) * VIEWPORT.width + Math.abs(c) * VIEWPORT.height) / (2 * det);
   const halfY = (Math.abs(b) * VIEWPORT.width + Math.abs(a) * VIEWPORT.height) / (2 * det);
-  Object.assign(camera, center, { origin: center, panX: 0, panY: 0, edgePointer: null,
+  Object.assign(camera, center, { origin: center, panX: 0, panY: 0,
     area, fitScale, basis: { a, b, c, d, det }, halfX, halfY, locked: true });
   camera.zoom = camera.targetZoom = limitCameraZoom(1);
   refreshCameraView();
@@ -1175,19 +1175,6 @@ function updateCamera(dt) {
   const delta = camera.targetZoom - camera.zoom;
   camera.zoom += Math.abs(delta) < 0.0005 ? delta : delta * -Math.expm1(-CAMERA.zoomResponse * dt);
   if (camera.locked) {
-    const p = camera.edgePointer;
-    if (p && camera.zoom > 1 && state === 'play' && !drag && $('shop').hidden &&
-        document.hasFocus() && document.visibilityState === 'visible' &&
-        document.elementFromPoint(p.x, p.y) === field) {
-      const r = field.getBoundingClientRect(), width = Math.min(CAMERA.edgeWidth, r.width / 2, r.height / 2);
-      const axis = (v, start, end) => clamp((width - (end - v)) / width, 0, 1) - clamp((width - (v - start)) / width, 0, 1);
-      let x = axis(p.x, r.left + field.clientLeft, r.left + field.clientLeft + field.clientWidth);
-      let y = axis(p.y, r.top + field.clientTop, r.top + field.clientTop + field.clientHeight);
-      const magnitude = Math.hypot(x, y);
-      if (magnitude > 1) { x /= magnitude; y /= magnitude; }
-      camera.panX += x * CAMERA.edgeSpeed * VIEWPORT.width / field.clientWidth / camera.zoom * dt;
-      camera.panY += y * CAMERA.edgeSpeed * VIEWPORT.height / field.clientHeight / camera.zoom * dt;
-    }
     constrainBattlePan();
     if (camera.x !== previousX || camera.y !== previousY || camera.zoom !== previousZoom) refreshCameraView();
   } else if (camera.zoom !== previousZoom) moveCameraCenter(camera.x, camera.y);
@@ -1198,16 +1185,6 @@ if (!DEV_UI) field.addEventListener('wheel', event => {
   const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? field.clientHeight : 1;
   camera.targetZoom = limitCameraZoom(camera.targetZoom * Math.exp(-event.deltaY * factor * CAMERA.wheelSensitivity));
 }, { passive: false });
-if (!DEV_UI) {
-  field.addEventListener('pointermove', event => {
-    if (event.pointerType === 'mouse' && event.buttons === 0) camera.edgePointer = { x: event.clientX, y: event.clientY };
-    else camera.edgePointer = null;
-  });
-  field.addEventListener('pointerleave', () => { camera.edgePointer = null; });
-  field.addEventListener('pointerdown', () => { camera.edgePointer = null; });
-  window.addEventListener('blur', () => { camera.edgePointer = null; });
-  document.addEventListener('visibilitychange', () => { camera.edgePointer = null; });
-}
 function hpBar(a, color, w = 22, dy = 16, h = 4) {
   ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, h);
   ctx.fillStyle = color;   ctx.fillRect(a.x - w / 2, a.y - dy, w * Math.max(0, a.hp / a.maxHp), h);
@@ -1755,7 +1732,7 @@ field.onpointerdown = e => {
   const p = pointerScreen(e);
   field.setPointerCapture(e.pointerId);
   if (!DEV_UI) {
-    drag = { screen: p, view: camera.view, moved: false };
+    drag = { screen: p, clientX: e.clientX, clientY: e.clientY, moved: false };
     return;
   }
   const x = clampF(p.x + cam.x), y = clampF(p.y + cam.y);
@@ -1764,13 +1741,20 @@ field.onpointerdown = e => {
 field.onpointermove = e => {
   if (!drag || !e.isPrimary) return;
   const p = pointerScreen(e), dx = p.x - drag.screen.x, dy = p.y - drag.screen.y;
-  if (Math.hypot(dx, dy) > 8) drag.moved = true;
+  if (Math.hypot(e.clientX - (drag.clientX ?? e.clientX - dx), e.clientY - (drag.clientY ?? e.clientY - dy)) > CAMERA.dragThreshold) drag.moved = true;
   if (!drag.moved) return;
   if (!DEV_UI) {
-    if (camera.locked) return;
-    const anchor = screenToWorld(drag.screen.x, drag.screen.y, drag.view);
-    const point = screenToWorld(p.x, p.y, drag.view);
-    moveCameraCenter(drag.view.x + anchor.x - point.x, drag.view.y + anchor.y - point.y);
+    if (camera.locked && state === 'play' && camera.zoom > 1 && $('shop').hidden) {
+      camera.panX -= dx / camera.zoom;
+      camera.panY -= dy / camera.zoom;
+      constrainBattlePan();
+      refreshCameraView();
+    } else if (!camera.locked) {
+      const anchor = screenToWorld(drag.screen.x, drag.screen.y);
+      const point = screenToWorld(p.x, p.y);
+      moveCameraCenter(camera.x + anchor.x - point.x, camera.y + anchor.y - point.y);
+    }
+    drag.screen = p;
   } else if (drag.box) {
     drag.x2 = clampF(p.x + cam.x); drag.y2 = clampF(p.y + cam.y);
   } else {
@@ -1794,6 +1778,9 @@ field.onpointerup = e => {
   selectOnly(units.filter(u => u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2).map(u => u.id));
 };
 field.onpointercancel = e => { if (e.isPrimary) drag = null; };
+field.addEventListener('lostpointercapture', () => { drag = null; });
+window.addEventListener('blur', () => { drag = null; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) drag = null; });
 
 function inspectArenaUnit(point) {
   let best = null, bestHit = 1;
