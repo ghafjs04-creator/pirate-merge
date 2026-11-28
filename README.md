@@ -45,8 +45,9 @@
 
 ### 3D 캐릭터
 
-- `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. GLB는 같은 폴더의 `warrior.glb`, `sniper.glb`, `mage.glb`예요. WebGL을 지원하는 브라우저가 필요해요.
-- `python tools/characters/build_models.py`로 모델과 인게임용 바이너리 묶음(`models.js`), 메시 통계(`manifest.json`)를 함께 재생성해요. 장비는 GLB 안의 개별 메시로 관리해요.
+- `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. 전사 동작을 Idle, Walk, Attack 중에서 선택할 수 있어요. WebGL을 지원하는 브라우저가 필요해요.
+- 모델 원본은 `assets/characters/warrior/warrior_animated.glb`, `sniper/sniper.glb`, `mage/mage.glb`로 직업별 관리해요. 이전 전사 시안은 `warrior/prototype.glb`에 보관해요.
+- 원본 GLB를 교체한 뒤 `python tools/characters/bundle_models.py`를 실행하면 인게임용 `models.js`와 통계 `manifest.json`이 갱신돼요. `build_models.py`는 기존 절차적 시안을 생성하며 업로드된 전사 파일을 보존해요.
 - 레퍼런스 원본은 `references/characters/`, 검토 이미지와 적용 방식은 `docs/character-previews/`와 `docs/character-models.md`에 있어요.
 
 ### 밸런스 측정 (봇)

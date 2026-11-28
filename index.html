@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해적 키우기</title>
 <script src="assets/characters/models.js"></script>
+<script src="assets/characters/gltf.js"></script>
 <script src="assets/characters/renderer.js"></script>
 <script>
 const DEV_UI = new URL(document.baseURI).searchParams.get('dev') === '1';
@@ -528,6 +529,11 @@ function confineToBattle(actor) {
 let dragMode = 'camera';
 let mineral = CONFIG.startMineral;
 let units = [];          // 아군 (전장 위 유닛 = 목록의 유닛)
+const unitMotion = new WeakMap();   // 시각 상태는 전투 데이터와 별도로 관리한다.
+function motionOf(unit) {
+  if (!unitMotion.has(unit)) unitMotion.set(unit, { moving:false, attackAt:-Infinity, clip:'Idle', since:0 });
+  return unitMotion.get(unit);
+}
 let enemies = [];        // 일반 적 + 보스
 let selected = [];       // 선택한 유닛 id (최대 2)
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
@@ -706,9 +712,11 @@ function nearest(a, list) {
 function moveTo(a, x, y, dt) {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
   if (d < 1) return;
+  const previousX = a.x, previousY = a.y;
   const s = Math.min(d, a.speed * dt);
   a.x += dx / d * s; a.y += dy / d * s; a.face = Math.atan2(dy, dx);   // face: 그림에서 바라보는 방향
   if (!DEV_UI) confineToBattle(a);
+  if (a.id && (a.x !== previousX || a.y !== previousY)) motionOf(a).moving = true;
 }
 function fight(a, t, dt, color) {
   if (reach(a, t) > a.range) return moveTo(a, t.x, t.y, dt);
@@ -721,6 +729,7 @@ function fight(a, t, dt, color) {
   if (F && t.boss && F.bossMul) dmg *= F.bossMul;
   if (a.boss && t.id) dmg *= CONFIG.groups[t.group].bossTaken || 1;
   t.hp -= dmg; t.dmgIn = (t.dmgIn || 0) + dmg;   // dmgIn: 본진 열세 계산용
+  if (a.id) motionOf(a).attackAt = playTime;
   if (F && F.splash) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < F.splash.radius) { e.hp -= dmg * F.splash.mul; e.hitAt = playTime; }
   if (t.thorns && a.id) { a.hp -= dmg * t.thorns; a.hitAt = playTime; }   // 가시 보스: 아군에게 피해 반사
   a.cd = 1 / a.aps;
@@ -983,6 +992,7 @@ function step(dt) {
   const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
   const slots = mode === 'front' ? frontSlots(fp, units.filter(u => !u.order && !u.retreat && u.grade >= sm)) : null;
   units.forEach((u, i) => {
+    motionOf(u).moving = false;
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
     const home = homePosition(i);
@@ -1204,11 +1214,23 @@ catch (error) {
   $('go').disabled = true;
 }
 const characterRole = group => group === 'splash' ? 'mage' : group;
-function drawUnitModel(paint, unit, x, y, radius, glow = 0) {
+function characterPose(unit) {
+  const source = unit.source || unit, motion = motionOf(source), role = characterRole(unit.group);
+  const animations = characterRenderer.models[role].scene.animations;
+  if (!animations.length) return {clip:'Idle',time:0};
+  const attackPeriod = 1/source.aps, attackAge = playTime-motion.attackAt;
+  const clip = motion.moving ? 'Walk' : attackAge < attackPeriod ? 'Attack' : 'Idle';
+  if (motion.clip !== clip) { motion.clip=clip; motion.since=playTime; }
+  const animation = animations.find(a=>a.name===clip);
+  const time = clip==='Attack' ? Math.max(0,attackAge)/attackPeriod*animation.duration : (playTime-motion.since)%animation.duration;
+  return {clip,time};
+}
+function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false) {
   if (!characterRenderer) return;
   const role = characterRole(unit.group);
   const angle = unit.face == null ? -0.35 : Math.atan2(Math.cos(unit.face), -Math.sin(unit.face) / CAMERA.tilt);
-  const image = characterRenderer.sprite(role, angle);
+  const pose = portrait ? {clip:'Idle',time:0} : characterPose(unit);
+  const image = characterRenderer.sprite(role, angle, pose.clip, pose.time);
   const height = radius * 4.9, width = height * 0.75;
   // 모델 발바닥은 256px 렌더의 y=215에 투영된다.
   const footY = y + radius * 0.72;
@@ -1233,7 +1255,7 @@ function renderRoster() {
     row.innerHTML = '<canvas class="roster-portrait" width="76" height="76" aria-hidden="true"></canvas><span><b></b> · <span></span></span>';
     row.querySelector('b').textContent = grade.name;
     row.querySelector('span span').textContent = CONFIG.groups[unit.group].label;
-    drawUnitModel(row.firstElementChild.getContext('2d'), unit, 38, 54, 19);
+    drawUnitModel(row.firstElementChild.getContext('2d'), unit, 38, 54, 19, 0, true);
     return row;
   }));
   $('rosterCount').textContent = `${units.length} / ${popCap()}`;
@@ -1453,7 +1475,7 @@ function drawArena() {
     const point = project(actor.x, actor.y);
     const angle = actor.face ?? Math.atan2(fy, fx);
     const facing = project(actor.x + Math.cos(angle), actor.y + Math.sin(angle));
-    actors.push({ ...actor, ...point, face: Math.atan2(facing.y - point.y, facing.x - point.x) });
+    actors.push({ ...actor, source:actor, ...point, face: Math.atan2(facing.y - point.y, facing.x - point.x) });
   }
   drawEffects(project, worldScale, zoom);
   const top = topGrade();
