@@ -13,6 +13,11 @@ document.documentElement.classList.toggle('simple', !DEV_UI);
 
 // ===== 설정: 여기 숫자만 고치면 됩니다 =====
 const CONFIG = {
+  characterArt: { // 표시 전용. unitR/radOf의 전투 반경과 독립적이다.
+    gradeScale:[1,1.03,1.06,1.09,1.12,1.15,1.18,1.22,1.25,1.32,1.40],
+    baseRadius:10.5, referenceFitScale:.64, minFitCompensation:.72, maxFitCompensation:1.08,
+    attackSeconds:.45, blendSeconds:.10, stopGrace:.09, strideWorld:28, turnResponse:14,
+  },
   // 기본 난이도: 일반 적·보스·최종 보스의 체력·공격과 건물 체력에 곱함(판 시작 때, 제약보다 먼저). 모든 단계를 함께 올리고 내리는 손잡이
   baseDifficulty: 1.7,   // 1.7: 0단계 100% → 78%(사용자 결정: 기본 난이도를 올려 모든 단계를 어렵게)
   startMineral: 180,      // 시작 미네랄. 자동 수입을 없앤 대신 1번 지점에서 받던 자동 수입(봇 기준 약 110~140)을 시작에 몰아 줌
@@ -1203,7 +1208,11 @@ function hpBar(a, color, w = 22, dy = 16, h = 4) {
 }
 // ===== 모델링: 캔버스 도형으로 그림 =====
 const unitR = u => 4.5 + u.grade * 0.95;   // 등급이 높을수록 크게 (9급 5.5 … 전설 15)
-const arenaUnitRadius = u => (10 + u.grade * 1.25) * camera.zoom;
+const arenaUnitRadius = u => {
+  const art=CONFIG.characterArt;
+  const fit=Math.max(art.minFitCompensation,Math.min(art.maxFitCompensation,camera.fitScale/art.referenceFitScale));
+  return art.baseRadius*art.gradeScale[u.grade-1]*fit*camera.zoom;
+};
 // 실제 GLB를 WebGL로 그린 방향별 캐시를 전장과 부대원 목록에서 공유한다.
 let characterRenderer = null;
 try { characterRenderer = new CharacterRenderer(); }
