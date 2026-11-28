@@ -1,0 +1,36 @@
+{
+  "warrior": {
+    "file": "warrior/warrior_animated.glb",
+    "triangles": 1830,
+    "meshes": 17,
+    "materials": 14,
+    "nodes": 18,
+    "animations": [
+      "Idle",
+      "Walk",
+      "Attack"
+    ],
+    "sha256": "9ea4eb5006e1c10a8ff93e7c04a06a57addef2272a2395bc7af2a5c4034b24b3",
+    "bytes": 231472
+  },
+  "sniper": {
+    "file": "sniper/sniper.glb",
+    "triangles": 1438,
+    "meshes": 63,
+    "materials": 10,
+    "nodes": 66,
+    "animations": [],
+    "sha256": "bee71f43a87e128a1e2f0f752b9839b519d4718092001f72ccd06c6aab6b6231",
+    "bytes": 137204
+  },
+  "mage": {
+    "file": "mage/mage.glb",
+    "triangles": 1492,
+    "meshes": 53,
+    "materials": 10,
+    "nodes": 56,
+    "animations": [],
+    "sha256": "ec12f8689988195f8a10559ccde0880645215fa502204511f46c4f95a002ec26",
+    "bytes": 136420
+  }
+}
