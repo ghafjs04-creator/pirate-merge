@@ -320,17 +320,17 @@ applyStatGrowth();
   #rosterCount { color: #bfcdd1; font-size: 13px; font-variant-numeric: tabular-nums; }
   #rosterEmpty { margin: 8px 0 2px; color: #bfcdd1; font-size: 13px; }
   #rosterList {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0;
     padding: 0; list-style: none; max-height: min(475px, 58svh); overflow-y: auto;
   }
   .roster-member {
-    display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px;
-    padding: 3px 6px; background: #101a20; border-radius: 7px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+    padding: 4px 2px; background: #101a20; border-radius: 7px; text-align: center;
   }
   .roster-member.inspected { box-shadow: inset 0 0 0 1px #f1c476; }
   .roster-portrait { display: block; width: 34px; height: 34px; flex: none; }
   .roster-member b { color: color-mix(in srgb, var(--grade-color), white 45%); }
-  .roster-member span { font-size: 14px; }
+  .roster-member span { font-size: 12px; white-space: nowrap; }
   .simple #fieldBox { position: relative; padding: 0; background: transparent; }
   .simple #field { display: block; aspect-ratio: auto; height: auto; cursor: default; touch-action: auto; border: 1px solid #30434a; border-radius: 12px; }
   #bossProgress {
@@ -367,7 +367,7 @@ applyStatGrowth();
   .simple button:focus-visible, .simple input:focus-visible { outline: 2px solid #f6e3ba; outline-offset: 3px; }
   @media (max-width: 760px) {
     .simple main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "field" "roster"; }
-    #rosterList { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); max-height: 154px; }
+    #rosterList { max-height: 180px; }
   }
   @media (max-width: 600px) {
     .simple header {
@@ -1245,9 +1245,11 @@ function renderRoster() {
   const list = $('rosterList');
   const current = new Map(Array.from(list.children, row => [+row.dataset.id, row]));
   const ordered = [...units].sort((a, b) => b.grade - a.grade || a.id - b.id);
-  list.replaceChildren(...ordered.map(unit => {
-    if (current.has(unit.id)) return current.get(unit.id);
-    const row = document.createElement('li'), grade = CONFIG.grades[unit.grade - 1];
+  list.replaceChildren(...ordered.map((unit, index) => {
+    const existing = current.get(unit.id);
+    const row = existing || document.createElement('li'), grade = CONFIG.grades[unit.grade - 1];
+    row.style.gridColumnStart = index === 0 || ordered[index - 1].grade !== unit.grade ? '1' : '';
+    if (existing) return row;
     row.className = 'roster-member';
     row.dataset.id = unit.id;
     row.style.setProperty('--grade-color', grade.color);
