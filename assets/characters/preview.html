@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 3D 시안 검토</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#111c22;color:#e8dfce;font:15px/1.5 system-ui,sans-serif}
+  main{max-width:1250px;padding:26px;margin:auto}h1{font-size:24px;margin:0 0 8px}p{color:#afbab9}
+  .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:18px 0}
+  button{border:1px solid #63746e;border-radius:6px;background:#283c40;color:#f7dfae;padding:7px 13px;cursor:pointer}
+  label{display:flex;gap:8px;align-items:center}.models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  figure{margin:0;border:1px solid #40504e;border-radius:12px;background:radial-gradient(ellipse,#405451,#1b292e 65%);overflow:hidden}
+  canvas{display:block;width:100%;height:auto;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+  figcaption{padding:12px 18px;background:#142127}figcaption small{color:#b0bdb8;display:block}
+  .reference{width:100%;max-width:900px;border-radius:10px}.sheets figure{margin-top:14px}
+  .sheets img{display:block;width:100%}.sheets h2{font-size:18px}
+  @media(max-width:650px){main{padding:12px}.models{grid-template-columns:1fr}}
+</style>
+<main>
+  <h1>캐릭터 3D 시안 검토</h1>
+  <p>모델을 드래그해 회전하고 휠로 확대해 보세요. 정면은 +Z, 위쪽은 +Y, 원점은 발바닥이에요.</p>
+  <div class="controls">
+    <button data-angle="0">정면</button><button data-angle="1.5707963267948966">측면</button><button data-angle="3.141592653589793">후면</button><button data-angle="-0.55">쿼터뷰</button>
+    <label>회전 <input id="rotation" type="range" min="-3.14159" max="3.14159" step="0.01" value="-0.55"></label>
+    <label>확대 <input id="zoom" type="range" min="0.65" max="1.6" step="0.01" value="1"></label>
+  </div>
+  <div class="models">
+    <figure><canvas id="warrior" width="480" height="600" aria-label="전사 3D 모델"></canvas><figcaption>전사<small id="warriorStats"></small></figcaption></figure>
+    <figure><canvas id="sniper" width="480" height="600" aria-label="저격수 3D 모델"></canvas><figcaption>저격수<small id="sniperStats"></small></figcaption></figure>
+    <figure><canvas id="mage" width="480" height="600" aria-label="광역 3D 모델"></canvas><figcaption>광역<small id="mageStats"></small></figcaption></figure>
+  </div>
+  <p><a href="../../index.html" style="color:#f3cd88">게임으로 이동</a> · <a href="../../references/characters/character_concept_reference.png" style="color:#f3cd88">원본 디자인 시안</a></p>
+  <details><summary>디자인 시안 보기</summary><img class="reference" src="../../references/characters/character_concept_reference.png" alt="사용자가 제공한 전사, 저격수, 광역 디자인 시안"></details>
+</main>
+<script src="models.js"></script><script src="renderer.js"></script>
+<script>
+  const rotation=document.querySelector('#rotation'),zoom=document.querySelector('#zoom');
+  const renderers=Object.keys(CharacterGLB).map(role=>({role,renderer:new CharacterRenderer(document.getElementById(role),[role])}));
+  const draw=()=>renderers.forEach(({role,renderer})=>renderer.render(role,+rotation.value,0.28,+zoom.value));
+  rotation.oninput=zoom.oninput=draw;
+  document.querySelectorAll('[data-angle]').forEach(button=>button.onclick=()=>{rotation.value=button.dataset.angle;draw()});
+  for(const {renderer} of renderers){
+    const canvas=renderer.canvas;let drag=null;
+    canvas.onpointerdown=e=>{drag={x:e.clientX,angle:+rotation.value};canvas.setPointerCapture(e.pointerId)};
+    canvas.onpointermove=e=>{if(drag){rotation.value=Math.atan2(Math.sin(drag.angle+(e.clientX-drag.x)/100),Math.cos(drag.angle+(e.clientX-drag.x)/100));draw()}};
+    canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+    canvas.addEventListener('wheel',e=>{e.preventDefault();zoom.value=Math.max(.65,Math.min(1.6,+zoom.value-e.deltaY*.001));draw()},{passive:false});
+  }
+  for(const [role,s] of Object.entries(CharacterModelStats)) {
+    document.getElementById(role+'Stats').textContent=s.triangles+' 삼각형 · '+s.meshes+' 메시 · '+s.materials+' 재질';
+  }
+  draw();
+</script>
+</html>
