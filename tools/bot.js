@@ -46,7 +46,7 @@ var FRONT2 = () => { const dr = stage >= FINAL || (spawned >= curStage().count &
 // 부대가 목표 전투력에 닿은 뒤부터만 쥔다(처음부터 쥐면 1번 지점에서 전부 짐: SAVE 0.5로 0/60)
 // 사용: post에 "SAVE = 0.5;"
 var SAVE = 0;
-// 자동 회복(포션) 등급: 이 순위 이상 유닛은 체력이 기준 아래면 자동으로 포션 (0 = 끔). 바꾸려면 post에 "autoPotion = 0;" (botStart가 먼저 AUTO_POTION을 넣음)
+// 자동 부활 등급: 이 순위 이상 유닛은 쓰러지면 미네랄을 내고 다시 일어남 (0 = 끔). 바꾸려면 post에 "autoPotion = 0;". 바꾸려면 post에 "autoPotion = 0;" (botStart가 먼저 AUTO_POTION을 넣음)
 var AUTO_POTION = 1;
 var reserve = () => stage < FINAL ? SAVE * curStage().boss.reward / CONFIG.interest.rate : 0;
 function botStart(seed, consAll) {
