@@ -351,6 +351,12 @@ applyStatGrowth();
   .roster-member span { font-size: 12px; white-space: nowrap; }
   .simple #fieldBox { position: relative; padding: 0; background: transparent; }
   .simple #field { display: block; aspect-ratio: auto; height: auto; cursor: default; touch-action: auto; border: 1px solid #30434a; border-radius: 12px; }
+  #tip { position: fixed; z-index: 100; max-width: min(360px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid #63756d; border-radius: 9px;
+    background: #101c20f5; color: #f5e9cd; font-size: 13px; line-height: 1.5; pointer-events: none; box-shadow: 0 6px 18px #0008; }
+  #tip[hidden] { display: none; }
+  #tip .t { color: #ffd54f; font-weight: 700; } #tip small { color: #c9d3cf; } #tip ul { margin: 4px 0 0; padding-left: 16px; }
+  .tipable, .boss-token { cursor: help; }
+  .runhint { margin: 4px 0 8px; font-size: 12px; color: #9fb0b3; }
   #selBox { position: absolute; border: 1px solid #7cfc00; background: #7cfc0022; pointer-events: none; }
   #stageInfo {   /* 지금 지점의 특성: 전장 왼쪽 위에 항상 */
     position: absolute; left: clamp(5px, 2vw, 14px); top: clamp(5px, 2vw, 14px); max-width: min(440px, 70%);
@@ -430,6 +436,7 @@ applyStatGrowth();
         <span class="chip" title="내 기지. 0이 되면 패배">🏰 기지 <b id="basehp"></b></span>
         <span class="chip" title="이 지점에서 앞으로 잡을 수 있는 적. 건물을 일찍 부수면 남은 적 몫을 한 번에 받아요. 건물을 부술 때 가진 미네랄의 일부를 이자로 받아요(최대 이 지점 보스 보상)">⚔️ 남은 적 <b id="power"></b></span>
         <span class="chip" title="지금까지 잡은 적">☠️ <b id="kills">0</b></span>
+        <span class="chip tipable" id="diffChip" tabindex="0">⚙️ 난이도 <b id="diffShow">-</b></span>
       </span>
     </div>
     <div class="ctl">
@@ -492,8 +499,9 @@ applyStatGrowth();
   </section>
   <section id="runBox">
     <h2>이번 판 · 시드 <span id="seedShow">-</span></h2>
-    <h3>제약</h3><ul id="condList"></ul>
-    <h3>보스 특성</h3><ul id="traitList"></ul>
+    <p class="runhint">지점·보스 특성은 전장 오른쪽 아래 보스 칸에, 난이도 제약은 위쪽 ⚙️ 난이도 칸에 마우스를 올리면 보여요(휴대폰은 누르기).</p>
+    <div data-dev><h3>제약</h3><ul id="condList"></ul>
+    <h3>보스 특성</h3><ul id="traitList"></ul></div>
     <h3>강화 카드</h3><ol id="cardList"></ol>
   </section>
   <section id="logBox">
@@ -519,6 +527,7 @@ applyStatGrowth();
   <p>강화 카드 1장을 고르세요</p>
   <div id="cards" class="cards"></div>
 </div>
+<div id="tip" role="tooltip" hidden></div>
 <div id="legendPick" class="overlay" hidden>
   <h1>전설 탄생!</h1>
   <p>전설의 기능을 고르세요 (전설은 하나뿐이라 무작위 대신 직접 고름)</p>
@@ -1059,15 +1068,39 @@ function renderStageInfo() {   // 전장 왼쪽 위: "2번 지점 · 웨이브 [
   box.innerHTML = `<div class="t">${i === FINAL ? '최종 보스' : `${i + 1}번 지점`}</div>${wave}<div>보스 <span class="t">[${B.name}]</span> <small>${B.desc}</small></div>`;
   box.hidden = false;
 }
+// 마우스를 올리면 뜨는 설명 칸(보스 칸의 특성, 난이도 제약). 휴대폰은 누르면 열고 다시 누르면 닫음
+function showTip(el) {
+  const tip = $('tip'), html = el._tip; if (!html) return;
+  tip.innerHTML = html; tip.hidden = false;
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+  const y = r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8;   // 위에 자리가 없으면 아래
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip._owner = el;
+}
+function hideTip() { $('tip').hidden = true; $('tip')._owner = null; }
+function bindTip(el) {
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(el); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+  el.addEventListener('click', () => $('tip')._owner === el ? hideTip() : showTip(el));
+  el.addEventListener('focus', () => showTip(el)); el.addEventListener('blur', hideTip);
+}
+bindTip($('diffChip'));
 function renderRun() {
   renderStageInfo();
   $('seedShow').textContent = run.seed;
+  $('diffShow').textContent = `${run.level}단계${run.test ? ' (시험)' : ''}`;
+  $('diffChip')._tip = `<div class="t">난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}</div>`
+    + (run.constraints.length ? `<ul>${run.constraints.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('')}</ul>` : '<small>제약 없음</small>')
+    + (run.test ? `<div><b style="color:#ffb74d">시험 난이도 ${CONFIG.baseDifficulty} (기록 안 남음)</b></div>` : '');
+  if (DEV_UI) {
   $('condList').innerHTML = run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
     + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}${run.test ? ` · <b style="color:#ffb74d">시험 난이도 ${CONFIG.baseDifficulty} (기록 안 남음)</b>` : ''}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
     return `<li${dead ? ' style="opacity:.5"' : ''}>${now ? '▶ ' : ''}${traitLine(i, t, run.stageTraits)}</li>`;
   }).join('');
+  }
+  if (!DEV_UI) renderBossProgress();
   $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
 }
 
@@ -1408,7 +1441,8 @@ function renderBossProgress() {
   if (!track.children.length) {
     for (let i = 0; i <= FINAL; i++) {
       const token = document.createElement('li');
-      token.className = 'boss-token';
+      token.className = 'boss-token'; token.tabIndex = 0;
+      bindTip(token);
       track.appendChild(token);
     }
   }
@@ -1419,6 +1453,7 @@ function renderBossProgress() {
     else token.removeAttribute('aria-current');
     token.textContent = cleared ? '✓' : i === FINAL ? '★' : i + 1;
     token.setAttribute('aria-label', cleared ? `${bossName(i)} 처치` : bossName(i));
+    if (run) token._tip = `${i === Math.min(stage, FINAL) ? '<div class="t">▶ 지금</div>' : cleared ? '<div><small>처치함</small></div>' : ''}${traitLine(i, run.traits[i], run.stageTraits)}`;   // 그 지점의 웨이브·보스 특성
   });
   $('bossCaption').textContent = bossName(stage) + (defeated && stage < FINAL ? ' 처치 · 성채 파괴' : '');
 }
