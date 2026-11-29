@@ -107,7 +107,9 @@ const CONFIG = {
     { count: 900, pack: 36, pos: [1140,  510], buildingHp: 29700, enemyMul: 18.9, rewardMul: 28, boss: { hp: 37800, atk:  594, reward: 2500 } },   // 3~5번·최종의 적·보스·건물은 성장 배율 ×1.65로 바꾸며 ×0.6/0.5/0.45/0.4 (처치 보상은 rewardMul이라 그대로)
   ],
   finalBoss: { pos: [1040, 50], hp: 171600, atk: 1200, reward: 0 },   // 성장 ×1.65 뒤 ×0.4, 기능 3종 뒤 체력 ×1.25, 약한 적 많이 뒤 ×1.1
-  boss: { aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, tauntMargin: 10, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
+  // 보스 행군(재현 결정, 2026-11-30, 디펜스 바탕 2단계): 그 지점의 웨이브가 다 나오면 march.delay초 뒤(최종 보스는 나타나고 finalDelay초 뒤) 본진으로 걸어옴. 오는 길에 aggro 안의 유닛과 싸우고, 본진에 닿으면 기지를 침.
+  // 그래서 보스 눈금 회복(restDelay·restRegen·regenStep)과 격앙(enrage)은 뺌: 보스가 오면 '깎고 빠지고 회복하고 다시'가 불가능하고 반드시 결판이 남(막힌 판 없음). 값은 기록으로 남김
+  boss: { march: { delay: 30, finalDelay: 60, aggro: 60 }, aps: 0.7, range: 30, speed: 28, guardRadius: 150, regenStep: 0.25, regenCombat: 0.5, body: 14, finalBody: 20, tauntMargin: 10, restDelay: 5, restRegen: 0.05, enrage: { grace: 15, every: 10, add: 0.4 }, summonCap: 6 },   // enrage(격앙): 싸움이 grace초를 넘기면 every초마다 보스 공격력 +add(쉬어서 눈금 회복이 시작되면 원래대로). 유닛을 돌려 가며 계속 때려 눈금 회복을 막는 교대 전술·자동 빼기가 공짜가 되던 문제(사용자 결정: 상시 회복은 절벽·막힌 판이라 기각)   // restDelay·restRegen: 모든 보스는 이 시간(초) 동안 안 맞으면 초당 최대체력 이 비율로 다음 눈금(regenStep)까지 회복. '조금 치고 빼고 회복해 다시 치기'로 보스가 체력 통이 되던 것 막음, 한 번 들어갈 때 눈금 하나는 넘겨야 진척이 남음(사용자 결정: 전부 회복은 막힌 판·이중 처벌이라 기각)  // summonCap: 소환사 보스의 졸개가 동시에 이만큼 있으면 더 부르지 않음
   // regenCombat: 재생 보스는 마지막으로 맞은 뒤 이 시간(초) 안에만 회복. regenStep: 다음 25% 눈금까지만 회복 (후퇴할 때마다 체력이 다 차서 영원히 못 잡던 문제)  // 보스 공통: 집에서 이 거리 안의 아군만 쫓음
   // 기능(업그레이드 단위, grades[].units의 group 값과 이름이 같아야 함). 예전 보병/기계/비행/사이오닉은 이름뿐이라 무작위 그룹 업그레이드가 부대의 약 4분의 1에만 먹혔음.
   // 기능마다 강한 곳이 달라, 무엇을 업그레이드할지·언제 합칠지(합치면 기능이 무작위로 바뀜)가 고민이 되게 함(사용자 결정)
@@ -1214,17 +1216,19 @@ function step(dt) {
   for (const e of enemies) {
     e.cd = Math.max(0, e.cd - dt);
     if (e.boss) {  // 보스는 자기 자리 근처에 온 아군만 상대
-      const since = playTime - (e.hitAt ?? -1e9), st = CONFIG.boss.regenStep, cap = Math.ceil(e.hp / e.maxHp / st - 1e-9) * st * e.maxHp;   // 다음 눈금까지만
-      const EN = CONFIG.boss.enrage;   // 격앙: 싸움이 이어진 시간에 따라 공격력 증가, 쉬면 초기화
-      if (since > CONFIG.boss.restDelay) e.fightStart = null; else if (e.fightStart == null) e.fightStart = e.hitAt;
-      e.enr = e.fightStart == null ? 1 : 1 + EN.add * Math.max(0, Math.floor((playTime - e.fightStart - EN.grace) / EN.every) + 1);
-      if (e.regen && e.hp > 0 && since < CONFIG.boss.regenCombat) e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt);   // 재생 특성: 맞는 동안
-      else if (e.hp > 0 && since > CONFIG.boss.restDelay) e.hp = Math.min(cap, e.hp + e.maxHp * CONFIG.boss.restRegen * dt);   // 모든 보스: 한동안 안 맞으면 눈금까지 회복
+      const since = playTime - (e.hitAt ?? -1e9);
+      e.enr = 1;   // 격앙은 뺌(2026-11-30, 보스 행군)
+      if (e.regen && e.hp > 0 && since < CONFIG.boss.regenCombat) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regen * dt);   // 재생 특성: 맞는 동안 (눈금 없이)
       if (e.summon && (e.summonT -= dt) <= 0) { for (let k = 0; k < e.summonPack && enemies.filter(a => a.summoned).length < CONFIG.boss.summonCap; k++) spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }   // 졸개 무리   // 졸개 동시 수 제한 (필드 상한을 채워 일반 적이 안 나오던 문제)
-      const near = units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius);
+      const M = CONFIG.boss.march;   // 행군: 이 지점의 웨이브가 다 나오면(최종 보스는 나타나면) 잠시 뒤 본진으로
+      if (e.marchAt == null && (e.final || (e.stage === stage && spawned >= curStage().count))) e.marchAt = playTime + (e.final ? M.finalDelay : M.delay);
+      if (!e.marching && e.marchAt != null && playTime >= e.marchAt) { e.marching = true; ui.toast(`👹 ${e.final ? '최종 보스' : `${e.stage + 1}번 보스`}가 본진으로 온다!`); }
+      const near = e.marching ? units.filter(u => reach(e, u) <= e.range + M.aggro)   // 오는 길에 가까운 유닛과 싸움
+                              : units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius);
       const taunt = near.filter(u => u.group === 'warrior' && reach(e, u) <= e.range + CONFIG.boss.tauntMargin);   // 전사 도발: 사거리 안의 전사를 먼저 침 (가까운 원거리가 먼저 맞던 문제, 플레이 피드백)
-      const t = nearest(e, taunt.length ? taunt : near);
-      if (t) fight(e, t, dt, '#d17bff'); else moveTo(e, e.hx, e.hy, dt);
+      const t = nearest(e, taunt.length ? taunt : near) || (e.marching && base.hp > 0 && reach(e, base) <= e.range ? base : null);
+      if (t) fight(e, t, dt, '#d17bff'); else if (e.marching) moveTo(e, BX, BY, dt); else moveTo(e, e.hx, e.hy, dt);
+      if (e.marching) { e.hx = e.x; e.hy = e.y; }   // 지키는 자리도 따라옴 (보스 영역 판정용)
     } else {
       const t = nearest(e, prey);
       if (t && e.ranged && inGuard(e)) moveTo(e, t.x, t.y, dt);   // 원거리 적은 보스 경계 영역(guardRadius) 안에서 쏘지 않고 걸어 나옴: 거기서 쏘면 우리 유닛이 못 때리는 교착. 쫓지 않는 영역(+chaseMargin)까지 넓히면 영역을 나오자마자 전선에 붙어 근접처럼 됨(플레이 피드백)
@@ -1519,7 +1523,6 @@ function drawBoss(e) {
   ctx.fill();
   ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.arc(e.x - r * 0.35, e.y - r * 0.1, r * 0.14, 0, 7); ctx.arc(e.x + r * 0.35, e.y - r * 0.1, r * 0.14, 0, 7); ctx.fill();   // 눈
   hpBar(e, '#d17bff', 56, r + 12, 6);
-  ctx.fillStyle = '#fff'; for (let k = CONFIG.boss.regenStep; k < 1; k += CONFIG.boss.regenStep) ctx.fillRect(e.x - 28 + 56 * k, e.y - r - 12, 1, 6);   // 회복 눈금
   ctx.fillStyle = '#e1b3ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`${e.final ? '최종 보스 ' : ''}[${e.trait.name}]`, e.x, e.y - r - 17);
   if (e.enr > 1) { ctx.fillStyle = '#ff5252'; ctx.font = 'bold 11px system-ui'; ctx.fillText(`격앙 ×${e.enr.toFixed(1)}`, e.x, e.y + r + 16); }   // 오래 끌수록 세짐
 }
@@ -1813,7 +1816,7 @@ function renderHud() {
   if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
   $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}${run && run.stageTraits[stage].name !== '없음' ? ` · ${run.stageTraits[stage].name}` : ''}` : '최종 보스';
   $('bhp').textContent = active ? `${Math.round(active.hp / active.maxHp * 100)}%` : '-';
-  $('boss').textContent = boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%` : (run ? '처치' : '-');
+  $('boss').textContent = boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%${boss.marching ? ' · 진격 중!' : boss.marchAt != null ? ` · ${Math.max(0, Math.ceil(boss.marchAt - playTime))}초 뒤 출발` : ''}` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
   { const a = stage < FINAL ? advanceValue() : null;
