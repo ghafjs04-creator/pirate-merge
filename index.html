@@ -173,7 +173,7 @@ const CONFIG = {
     // 역할은 그대로 두고 웨이브·보스 비중만 바꿈(재현 결정, 2026-11-29): 웨이브를 쉽게 막고 번 돈을 보스(저격)에 몰게
     { name: '없음', desc: '특성 없음' },
   ],
-  // 보스 특성: side = 'elite'(합쳐라) / 'horde'(숫자를 남겨라) / 없음(중립). hp/atk/speed/aps = 배율, regen = 맞는 동안 초당 최대체력 비율 회복,
+  // 보스 특성: side = 'elite'(합치는 쪽이 유리) / 'horde'(숫자를 남기는 쪽이 유리) / 없음(중립). 배치 규칙에만 쓰고 화면에는 안 보임. hp/atk/speed/aps = 배율, regen = 맞는 동안 초당 최대체력 비율 회복,
   // flat = 한 방마다 고정으로 깎는 피해(보스 칸 1~5번·최종), cap = 한 방 피해 상한(같은 칸 순서), summon = 몇 초마다 졸개 summonPack마리
   // flat은 '그 지점 최고 등급보다 두 단계 아래의 한 방', cap은 '최고 등급 한 방의 절반쯤'에서 시작(측정 전 시작 값)
   // 뺀 것(재현 결정, 2026-11-29): 거대·신속·저격·가시('더 기다리기'로 대응이 같거나 기능·합성 선택을 안 바꿈), v1 설계안의 돌격·반사 갑주·분열(전사 방업은 어차피 사서 고민이 안 생김)
@@ -1015,10 +1015,9 @@ function showPick() {
   $('pick').hidden = false;
 }
 
-const SIDE = { elite: '합쳐라', horde: '숫자를 남겨라' };
-function traitLine(i, t, sts) {   // "1번 웨이브 [떼] · 보스 [강철 · 합쳐라]" (시작 화면과 이번 판 정보 공통)
+function traitLine(i, t, sts) {   // "1번 웨이브 [떼] · 보스 [강철]" (시작 화면과 이번 판 정보 공통). 합칠지 남길지는 설명을 보고 플레이어가 판단(재현 결정: '합쳐라'·'숫자를 남겨라' 표기는 뺌)
   const S = i < FINAL ? sts[i] : null, wave = S && S.name !== '없음' ? `웨이브 <b>[${S.name}]</b> <small>${S.desc}</small> · ` : '';
-  return `${i === FINAL ? '최종' : `${i + 1}번`} ${wave}보스 <b>[${t.name}${t.side ? ` · ${SIDE[t.side]}` : ''}]</b> <small>${t.desc}</small>`;
+  return `${i === FINAL ? '최종' : `${i + 1}번`} ${wave}보스 <b>[${t.name}]</b> <small>${t.desc}</small>`;
 }
 function renderRun() {
   $('seedShow').textContent = run.seed;
