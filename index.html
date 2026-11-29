@@ -159,16 +159,28 @@ const CONFIG = {
     { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
         g.cfg.battle.regen.perSec *= 2; } },
   ],
-  // 보스 특성: 보스마다 1개, 시드로 정해지고 판 시작부터 공개. hp/atk/speed/aps = 배율, range = 사거리,
-  // regen = 초당 최대체력 비율 회복, armor = 피해 감소 비율, summon = 몇 초마다 졸개 소환
-  // 기준: 어떤 특성이든 최종 보스 공략에 필요한 특급이 '특성 없음' 대비 1~2기 이내로 늘어나게 (시뮬레이션으로 맞춘 값)
-  // 거대·신속·저격·가시는 뺐다(재현 결정, 2026-11-29): 대응이 '더 기다리기'로 같거나 기능 선택을 안 바꿈
-  bossTraits: [
-    { name: '광폭',   desc: '공격력 ×1.3',                atk: 1.3 },
-    { name: '재생',   desc: '맞는 동안 초당 최대 체력 0.3% 회복', regen: 0.003 },   // 맞을 때만 회복(regenCombat). 예전 0.6% 상시 회복은 조금씩 깎는 부대가 영원히 못 잡아 최종 보스일 때 클리어가 7판(20판 중) 적었음
-    { name: '강철',   desc: '받는 피해 -20%',             armor: 0.2 },
-    { name: '소환사', desc: '5초마다 졸개 소환',           summon: 5 },
+  // 특성 두 축(재현 결정, 회의 안건 4·5, 2026-11-29): 지점 특성 = 무엇을 업그레이드할까(광역/저격), 보스 특성 = 언제 합칠까(정예/인구). 모두 시드로 정해지고 시작 화면부터 공개
+  // 지점 특성(1~5번 웨이브): count·pack = 적 총수·무리 배율(무리가 크면 나오는 간격도 그만큼 길어짐), hp·atk = 적 능력치 배율, reward = 처치 보상 배율(총수입이 그대로 되게), sniperMul = 저격이 이 적에게 주는 피해 배율
+  stageTraits: [
+    { name: '떼',   desc: '무리 ×1.5, 적 체력 ×0.8 (광역 유리)', pack: 1.5, hp: 0.8 },
+    { name: '정예', desc: '적 수 ½·작은 무리, 체력 ×2·공격 ×1.5·보상 ×2, 저격이 주는 피해 ×2.5 (저격 유리)', count: 0.5, pack: 0.4, hp: 2, atk: 1.5, reward: 2, sniperMul: 2.5 },
+    // 무리 크기만 줄이면 작은 무리에도 주변 피해가 여러 마리에 맞아 광역 먼저가 오히려 웨이브 피해가 적었음(봇 40판 23.5k 대 저격 먼저 35k).
+    // 광역 주변 피해 ×0.3을 더하면 판이 크게 어려워지고(0단계 44 → 33/60) 그래도 광역 먼저가 나았음 → 저격 쪽을 올림
+    { name: '없음', desc: '특성 없음' },
   ],
+  // 보스 특성: side = 'elite'(합쳐라) / 'horde'(숫자를 남겨라) / 없음(중립). hp/atk/speed/aps = 배율, regen = 맞는 동안 초당 최대체력 비율 회복,
+  // flat = 한 방마다 고정으로 깎는 피해(보스 칸 1~5번·최종), cap = 한 방 피해 상한(같은 칸 순서), summon = 몇 초마다 졸개 summonPack마리
+  // flat은 '그 지점 최고 등급보다 두 단계 아래의 한 방', cap은 '최고 등급 한 방의 절반쯤'에서 시작(측정 전 시작 값)
+  // 뺀 것(재현 결정, 2026-11-29): 거대·신속·저격·가시('더 기다리기'로 대응이 같거나 기능·합성 선택을 안 바꿈), v1 설계안의 돌격·반사 갑주·분열(전사 방업은 어차피 사서 고민이 안 생김)
+  bossTraits: [
+    { name: '광폭',   side: 'elite', desc: '한 방 ×2, 공격 속도 ×0.6 (낮은 등급 전사는 한 방에 쓰러짐)', atk: 2, aps: 0.6 },
+    { name: '강철',   side: 'elite', desc: '한 방마다 피해 −{n} (약한 공격은 안 박힘)', flat: [9, 28, 48, 80, 110, 130] },
+    { name: '결계',   side: 'horde', desc: '한 방 피해가 {n}을 넘으면 넘는 만큼 ×0.3 (고등급 한 방이 깎임)', cap: [22, 60, 100, 165, 225, 270], over: 0.3 },   // 처음엔 상한에서 딱 자르고 칸 값이 2/3였는데, 봇 60판에서 막힌 판의 2/3가 결계(합성은 되돌릴 수 없어 미리 합친 판이 회복 못 함)
+    { name: '소환사', side: 'horde', desc: '10초마다 졸개 6마리', summon: 10, summonPack: 6 },
+    { name: '재생',   desc: '맞는 동안 초당 최대 체력 0.3% 회복', regen: 0.003 },   // 맞을 때만 회복(regenCombat). 예전 0.6% 상시 회복은 조금씩 깎는 부대가 영원히 못 잡아 최종 보스일 때 클리어가 7판(20판 중) 적었음
+  ],
+  // 배치 규칙: 이웃한 지점·보스는 같은 특성 아님. 지점은 떼·정예가 각각 1번 이상, 보스는 정예 쪽·인구 쪽이 각각 2번 이상(한쪽만 나오면 '늘 합치기'나 '안 합치기'가 정답이 됨)
+  traitRules: { stageMin: { '떼': 1, '정예': 1 }, sideMin: { elite: 2, horde: 2 } },
   world: {
     minX: -2200, minY: -2200, maxX: 3400, maxY: 3400,
     tileSize: 88,
@@ -634,14 +646,15 @@ function spawnEnemy([x, y] = curStage().pos, summoned = false) {   // 성공하�
   const e = CONFIG.enemy, k = enemyMul();
   if (enemies.filter(a => !a.boss).length >= e.fieldCap) return false;   // 필드 상한
   const sh = summoned ? 0 : CONFIG.enemy.ranged.share, rg = sh > 0 && Math.floor((spawned + 1) * sh) > Math.floor(spawned * sh), R = CONFIG.enemy.ranged;   // 원거리 적: share 비율로 고르게
-  const enemy = { hp: e.hp * k * (rg ? R.hp : 1), maxHp: e.hp * k * (rg ? R.hp : 1), atk: e.atk * k * (rg ? R.atk : 1), aps: e.aps, range: rg ? R.range : e.range, speed: e.speed, ranged: rg,
-                  summoned, reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 };
+  const S = curStage(), hm = summoned ? 1 : S.hpMul || 1, am = summoned ? 1 : S.atkMul || 1;   // 지점 특성(떼·정예) 배율, 졸개는 제외
+  const enemy = { hp: e.hp * k * hm * (rg ? R.hp : 1), maxHp: e.hp * k * hm * (rg ? R.hp : 1), atk: e.atk * k * am * (rg ? R.atk : 1), aps: e.aps, range: rg ? R.range : e.range, speed: e.speed, ranged: rg,
+                  summoned, sniperMul: summoned ? 0 : S.sniperMul || 0, reward: summoned ? 0 : e.reward * (curStage().rewardMul ?? curStage().enemyMul), x: x + rand(40) - 20, y: y + rand(40) - 20, cd: 0 };
   if (!DEV_UI) confineToBattle(enemy);
   enemies.push(enemy);
   return true;
 }
 function autoSortie() {   // 자동 출전 기준: 체력이 지금 적 한 방의 sortieHitMul배 이상인 가장 낮은 순위
-  const need = CONFIG.front.sortieHitMul * CONFIG.enemy.atk * enemyMul(), hpMul = Math.min(...Object.values(CONFIG.roles).map(r => r.hp));
+  const need = CONFIG.front.sortieHitMul * CONFIG.enemy.atk * enemyMul() * (curStage().atkMul || 1), hpMul = Math.min(...Object.values(CONFIG.roles).map(r => r.hp));
   for (let g = 1; g < LEGEND; g++) if (CONFIG.stats[g - 1][0] * hpMul >= need) return g;
   return LEGEND;
 }
@@ -695,7 +708,7 @@ function spawnBoss(i) { // i === FINAL 이면 최종 보스
   const t = run.traits[i];   // 시드로 정해진 특성
   enemies.push({ boss: true, final: i === FINAL, stage: i, trait: t, hp: s.hp * (t.hp || 1), maxHp: s.hp * (t.hp || 1), atk: s.atk * (t.atk || 1),
                  aps: c.aps * (t.aps || 1), range: t.range || c.range, speed: c.speed * (t.speed || 1), reward: s.reward,
-                 armor: t.armor || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
+                 armor: t.armor || 0, flat: t.flat || 0, cap: t.cap || 0, over: t.over || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0, summonPack: t.summonPack || 1,
                  body: i === FINAL ? c.finalBody : c.body, ...home, hx: home.x, hy: home.y, cd: 0 });   // body: 몸집 반지름(그림 크기). 겹침과 사거리를 몸 가장자리 기준으로 재서 근접 유닛이 더 많이 붙음
 }
 
@@ -719,6 +732,11 @@ function moveTo(a, x, y, dt) {
     motion.distance+=Math.hypot(a.x-previousX,a.y-previousY);
   }
 }
+const bossGuard = (t, d) => {   // 강철: 한 방마다 고정 감소, 결계: 한 방 상한 (보스가 맞을 때만)
+  if (t.flat) d = Math.max(0, d - t.flat);
+  if (t.cap && d > t.cap) d = t.cap + (d - t.cap) * t.over;
+  return d;
+};
 function fight(a, t, dt, color) {
   if (reach(a, t) > a.range) return moveTo(a, t.x, t.y, dt);
   if (a.cd > 0) return;
@@ -728,11 +746,13 @@ function fight(a, t, dt, color) {
   if (t.grade === LEGEND) dmg *= 1 - legendVal('armor');
   const F = a.id ? CONFIG.groups[a.group] : null;   // 기능 효과 (아군이 칠 때 / 보스가 칠 때)
   if (F && t.boss && F.bossMul) dmg *= F.bossMul;
+  if (F && t.sniperMul && a.group === 'sniper') dmg *= t.sniperMul;   // 정예 지점의 적: 저격이 주는 피해 배율
   if (a.boss && t.id) dmg *= CONFIG.groups[t.group].bossTaken || 1;
-  t.hp -= dmg; t.dmgIn = (t.dmgIn || 0) + dmg;   // dmgIn: 본진 열세 계산용
+  const hit = bossGuard(t, dmg);
+  t.hp -= hit; t.dmgIn = (t.dmgIn || 0) + hit;   // dmgIn: 본진 열세 계산용
   if (a.id) motionOf(a).attackAt = playTime;
   const S = F && F.splash ? splashOf(a.group) : null;
-  if (S) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < S.radius) { e.hp -= dmg * S.mul; e.hitAt = playTime; }
+  if (S) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < S.radius) { e.hp -= bossGuard(e, dmg * S.mul); e.hitAt = playTime; }
   a.cd = 1 / a.aps;
   a.face = Math.atan2(t.y - a.y, t.x - a.x);
   const kind = a.id ? a.group : a.boss ? 'boss' : 'enemy';   // 공격 효과: 광역은 터지는 원, 전사는 베기, 저격은 밝은 선
@@ -891,9 +911,20 @@ function shuffle(arr, rng) {
 const newSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
 function rollRun(seed) {   // 시드로 정해지는 것: 보스 특성 (보상 카드는 cardRng, 판 안의 운은 rngs). 이벤트 오브젝트는 뺌(사용자 결정)
-  const rt = rngFor(seed, 'trait');
-  const traits = Array.from({ length: FINAL + 1 }, () => CONFIG.bossTraits[Math.floor(rt() * CONFIG.bossTraits.length)]);
-  return { traits };
+  const rt = rngFor(seed, 'trait'), R = CONFIG.traitRules, pick = list => list[Math.floor(rt() * list.length)];
+  const draw = (n, list, ok) => {   // 이웃 중복 없이 뽑고, 규칙에 안 맞으면 다시 (같은 시드면 같은 결과)
+    for (let tries = 0; ; tries++) {
+      const out = [];
+      for (let i = 0; i < n; i++) { const pool = list.filter(t => t !== out[i - 1]); out.push(pick(pool)); }
+      if (ok(out) || tries > 500) return out;
+    }
+  };
+  const count = (arr, f) => arr.filter(f).length;
+  const stageTraits = draw(FINAL, CONFIG.stageTraits, a => Object.entries(R.stageMin).every(([n, m]) => count(a, t => t.name === n) >= m));
+  const traits = draw(FINAL + 1, CONFIG.bossTraits, a => Object.entries(R.sideMin).every(([s, m]) => count(a, t => t.side === s) >= m))
+    .map((t, i) => { const n = t.flat ? t.flat[i] : t.cap ? t.cap[i] : null;   // 칸마다 값이 다른 특성은 그 칸의 값으로
+      return { ...t, flat: t.flat ? n : 0, cap: t.cap ? n : 0, desc: n === null ? t.desc : t.desc.replace('{n}', n) }; });
+  return { traits, stageTraits };
 }
 
 const scoreMult = cons => 1 + cons.reduce((s, c) => s + c.mult, 0);
@@ -902,7 +933,10 @@ function startRun(seed, level) {
   const r = rollRun(seed), cons = levelCons(level);
   const dv = parseFloat($('diffIn').value), test = dv > 0 && dv !== CONFIG.baseDifficulty;   // 시험 난이도
   if (test) CONFIG.baseDifficulty = dv;
-  run = { seed, level, constraints: cons, mult: scoreMult(cons), traits: r.traits, cards: [], test };
+  run = { seed, level, constraints: cons, mult: scoreMult(cons), traits: r.traits, stageTraits: r.stageTraits, cards: [], test };
+  CONFIG.stages.forEach((st, i) => { const T = r.stageTraits[i];   // 지점 특성: 적 수·무리·능력치·보상을 그 지점 설정에 곱함
+    st.trait = T; st.count = Math.round(st.count * (T.count || 1)); st.pack = Math.round(st.pack * (T.pack || 1));
+    st.hpMul = T.hp || 1; st.atkMul = T.atk || 1; st.rewardMul = (st.rewardMul ?? st.enemyMul) * (T.reward || 1); st.sniperMul = T.sniperMul || 0; });
   if (!test) saveJson(PENDING_KEY, level);
   cardRng = rngFor(seed, 'cards');
   rngs = Object.fromEntries(['merge', 'unit', 'gacha', 'pos'].map(t => [t, rngFor(seed, t)]));
@@ -945,13 +979,18 @@ function showPick() {
   $('pick').hidden = false;
 }
 
+const SIDE = { elite: '합쳐라', horde: '숫자를 남겨라' };
+function traitLine(i, t, sts) {   // "1번 웨이브 [떼] · 보스 [강철 · 합쳐라]" (시작 화면과 이번 판 정보 공통)
+  const S = i < FINAL ? sts[i] : null, wave = S && S.name !== '없음' ? `웨이브 <b>[${S.name}]</b> <small>${S.desc}</small> · ` : '';
+  return `${i === FINAL ? '최종' : `${i + 1}번`} ${wave}보스 <b>[${t.name}${t.side ? ` · ${SIDE[t.side]}` : ''}]</b> <small>${t.desc}</small>`;
+}
 function renderRun() {
   $('seedShow').textContent = run.seed;
   $('condList').innerHTML = run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
     + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}${run.test ? ` · <b style="color:#ffb74d">시험 난이도 ${CONFIG.baseDifficulty} (기록 안 남음)</b>` : ''}</small></li>`;
   $('traitList').innerHTML = run.traits.map((t, i) => {   // 시드로 정해진 특성을 처음부터 공개
     const now = i === Math.min(stage, FINAL), dead = i <= stage && !enemies.some(e => e.boss && e.stage === i);   // 처치한 보스는 흐리게
-    return `<li${dead ? ' style="opacity:.5"' : ''}>${i === FINAL ? '최종' : `${i + 1}번`} ${now ? '▶ ' : ''}<b>[${t.name}]</b> <small>${t.desc}</small></li>`;
+    return `<li${dead ? ' style="opacity:.5"' : ''}>${now ? '▶ ' : ''}${traitLine(i, t, run.stageTraits)}</li>`;
   }).join('');
   $('cardList').innerHTML = run.cards.map(c => `<li><b>${c.name}</b> <small>${c.desc}</small></li>`).join('') || '<li><small>아직 없음 (보스를 잡으면 선택)</small></li>';
 }
@@ -1027,7 +1066,7 @@ function step(dt) {
       e.enr = e.fightStart == null ? 1 : 1 + EN.add * Math.max(0, Math.floor((playTime - e.fightStart - EN.grace) / EN.every) + 1);
       if (e.regen && e.hp > 0 && since < CONFIG.boss.regenCombat) e.hp = Math.min(cap, e.hp + e.maxHp * e.regen * dt);   // 재생 특성: 맞는 동안
       else if (e.hp > 0 && since > CONFIG.boss.restDelay) e.hp = Math.min(cap, e.hp + e.maxHp * CONFIG.boss.restRegen * dt);   // 모든 보스: 한동안 안 맞으면 눈금까지 회복
-      if (e.summon && (e.summonT -= dt) <= 0) { if (enemies.filter(a => a.summoned).length < CONFIG.boss.summonCap) spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }   // 졸개 동시 수 제한 (필드 상한을 채워 일반 적이 안 나오던 문제)
+      if (e.summon && (e.summonT -= dt) <= 0) { for (let k = 0; k < e.summonPack && enemies.filter(a => a.summoned).length < CONFIG.boss.summonCap; k++) spawnEnemy([e.x, e.y], true); e.summonT = e.summon; }   // 졸개 무리   // 졸개 동시 수 제한 (필드 상한을 채워 일반 적이 안 나오던 문제)
       const near = units.filter(u => Math.hypot(u.x - e.hx, u.y - e.hy) < CONFIG.boss.guardRadius);
       const taunt = near.filter(u => u.group === 'warrior' && reach(e, u) <= e.range + CONFIG.boss.tauntMargin);   // 전사 도발: 사거리 안의 전사를 먼저 침 (가까운 원거리가 먼저 맞던 문제, 플레이 피드백)
       const t = nearest(e, taunt.length ? taunt : near);
@@ -1613,7 +1652,7 @@ function renderHud() {
   if (why !== lastMergeWhy) { lastMergeWhy = why; renderMergePreview(); }   // 유닛이 본진을 드나들면 안내문도 바뀜
   $('fire').disabled = !pair.length || state !== 'play';
   if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
-  $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}` : '최종 보스';
+  $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}${run && run.stageTraits[stage].name !== '없음' ? ` · ${run.stageTraits[stage].name}` : ''}` : '최종 보스';
   $('bhp').textContent = active ? `${Math.round(active.hp / active.maxHp * 100)}%` : '-';
   $('boss').textContent = boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%` : (run ? '처치' : '-');
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
@@ -1909,6 +1948,10 @@ CONFIG.grades.forEach(gr => gr.units.forEach(u => console.assert(CONFIG.groups[u
 console.assert(CONFIG.cards.length >= 3 && CONFIG.bossTraits.length >= 1, 'roguelike lists too short');
 const r1 = rollRun('TEST'), r2 = rollRun('TEST');   // 같은 시드 → 같은 판
 console.assert(JSON.stringify(r1) === JSON.stringify(r2), 'seed not deterministic');
+for (let k = 0; k < 50; k++) { const r = rollRun('T' + k), R = CONFIG.traitRules;   // 특성 배치 규칙
+  console.assert(r.traits.every((t, i) => i === 0 || t.name !== r.traits[i - 1].name) && r.stageTraits.every((t, i) => i === 0 || t !== r.stageTraits[i - 1]), 'adjacent trait repeat');
+  console.assert(Object.entries(R.sideMin).every(([s, m]) => r.traits.filter(t => t.side === s).length >= m), 'boss side min');
+  console.assert(Object.entries(R.stageMin).every(([n, m]) => r.stageTraits.filter(t => t.name === n).length >= m), 'stage trait min'); }
 
 STAGES.forEach((s, i) => {   // 지점은 뒤로 갈수록 기지에서 멀고, 1번 지점 보스 범위가 회복 구역과 겹치지 않음
   const d = Math.hypot(s.pos[0] - BX, s.pos[1] - BY), prev = i ? Math.hypot(STAGES[i - 1].pos[0] - BX, STAGES[i - 1].pos[1] - BY) : 0;
@@ -1932,8 +1975,8 @@ const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,
 const pre = { seed: '', level: 0 };
 function renderStart() {
   pre.seed = cleanSeed($('seedIn').value) || '0';
-  const traits = rollRun(pre.seed).traits, where = i => i === FINAL ? '최종' : `${i + 1}번`;
-  $('preTraits').innerHTML = traits.map((t, i) => `<li>${where(i)} <b>[${t.name}]</b> <small>${t.desc}</small></li>`).join('');
+  const r = rollRun(pre.seed);
+  $('preTraits').innerHTML = r.traits.map((t, i) => `<li>${traitLine(i, t, r.stageTraits)}</li>`).join('');
   [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.lv === pre.level));
   const cons = levelCons(pre.level), st = streakOf(pre.level);
   $('constraints').innerHTML = cons.map((c, i) => `<label${i === pre.level - 1 ? ' class="new"' : ''}><span><b>${c.name}</b> <small>${c.desc}</small></span></label>`).join('')
@@ -1968,7 +2011,7 @@ renderList();
 // 주소에 ?artTest=1이 있을 때만 실행하는 렌더링 전용 시험 장면. 전적을 저장하지 않는다.
 function buildArtLab(options={}) {
   if(!artLab.enabled)return;
-  if(!run){run={seed:'전사V2',level:0,constraints:[],mult:1,traits:rollRun('전사V2').traits,cards:[],test:true};
+  if(!run){run={seed:'전사V2',level:0,constraints:[],mult:1,traits:rollRun('전사V2').traits,stageTraits:rollRun('전사V2').stageTraits,cards:[],test:true};
     rngs=Object.fromEntries(['merge','unit','gacha','pos'].map(t=>[t,rngFor('전사V2',t)]));}
   const settings=artLab.settings={count:40,role:'mixed',grades:'mixed',enemies:90,stage:0,zoom:1,...artLab.settings,...options};
   for(const [key,value] of Object.entries(settings)){
