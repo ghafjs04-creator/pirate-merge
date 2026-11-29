@@ -160,15 +160,12 @@ const CONFIG = {
         g.cfg.battle.regen.perSec *= 2; } },
   ],
   // 보스 특성: 보스마다 1개, 시드로 정해지고 판 시작부터 공개. hp/atk/speed/aps = 배율, range = 사거리,
-  // regen = 초당 최대체력 비율 회복, thorns = 받은 피해 중 공격자에게 되돌리는 비율, armor = 피해 감소 비율, summon = 몇 초마다 졸개 소환
+  // regen = 초당 최대체력 비율 회복, armor = 피해 감소 비율, summon = 몇 초마다 졸개 소환
   // 기준: 어떤 특성이든 최종 보스 공략에 필요한 특급이 '특성 없음' 대비 1~2기 이내로 늘어나게 (시뮬레이션으로 맞춘 값)
+  // 거대·신속·저격·가시는 뺐다(재현 결정, 2026-11-29): 대응이 '더 기다리기'로 같거나 기능 선택을 안 바꿈
   bossTraits: [
-    { name: '거대',   desc: '체력 ×1.35',                 hp: 1.35 },
     { name: '광폭',   desc: '공격력 ×1.3',                atk: 1.3 },
-    { name: '신속',   desc: '이동 ×1.5, 공격 속도 ×1.15', speed: 1.5, aps: 1.15 },
     { name: '재생',   desc: '맞는 동안 초당 최대 체력 0.3% 회복', regen: 0.003 },   // 맞을 때만 회복(regenCombat). 예전 0.6% 상시 회복은 조금씩 깎는 부대가 영원히 못 잡아 최종 보스일 때 클리어가 7판(20판 중) 적었음
-    { name: '저격',   desc: '사거리 80',                  range: 80 },     // 130은 최종 보스일 때 클리어가 특성 없음보다 5판(20판 중) 적었음
-    { name: '가시',   desc: '받은 피해 12% 반사',          thorns: 0.12 },
     { name: '강철',   desc: '받는 피해 -20%',             armor: 0.2 },
     { name: '소환사', desc: '5초마다 졸개 소환',           summon: 5 },
   ],
@@ -698,7 +695,7 @@ function spawnBoss(i) { // i === FINAL 이면 최종 보스
   const t = run.traits[i];   // 시드로 정해진 특성
   enemies.push({ boss: true, final: i === FINAL, stage: i, trait: t, hp: s.hp * (t.hp || 1), maxHp: s.hp * (t.hp || 1), atk: s.atk * (t.atk || 1),
                  aps: c.aps * (t.aps || 1), range: t.range || c.range, speed: c.speed * (t.speed || 1), reward: s.reward,
-                 armor: t.armor || 0, thorns: t.thorns || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
+                 armor: t.armor || 0, regen: t.regen || 0, summon: t.summon || 0, summonT: t.summon || 0,
                  body: i === FINAL ? c.finalBody : c.body, ...home, hx: home.x, hy: home.y, cd: 0 });   // body: 몸집 반지름(그림 크기). 겹침과 사거리를 몸 가장자리 기준으로 재서 근접 유닛이 더 많이 붙음
 }
 
@@ -736,7 +733,6 @@ function fight(a, t, dt, color) {
   if (a.id) motionOf(a).attackAt = playTime;
   const S = F && F.splash ? splashOf(a.group) : null;
   if (S) for (const e of enemies) if (e !== t && e.hp > 0 && dist(e, t) < S.radius) { e.hp -= dmg * S.mul; e.hitAt = playTime; }
-  if (t.thorns && a.id) { a.hp -= dmg * t.thorns; a.hitAt = playTime; }   // 가시 보스: 아군에게 피해 반사
   a.cd = 1 / a.aps;
   a.face = Math.atan2(t.y - a.y, t.x - a.x);
   const kind = a.id ? a.group : a.boss ? 'boss' : 'enemy';   // 공격 효과: 광역은 터지는 원, 전사는 베기, 저격은 밝은 선
