@@ -126,6 +126,9 @@ const CONFIG = {
     // 방어는 기능별 3줄을 하나로 합침(재현 결정, 2026-11-29): 기능마다 내용이 같고(받는 피해 ÷) 판마다 살 이유가 안 바뀌었음. 부대 전체에 먹으니 가격은 한 줄의 3배(5레벨까지 744 = 예전 3줄 합)
     defCostMul: 3,
   },
+  // 이자(재현 결정, 2026-11-29): 지점을 넘길 때(건물 파괴) 가진 미네랄 × rate, 상한은 그 지점 보스 보상(60/150/400/1000/2500). 조기 진격 지급 전 보유액에 붙음.
+  // 돈을 잘 관리하는(보스·건물을 최소 지출로 처리하는) 실력에 보상. 시간에 붙이면 '기다리면 돈이 쌓이는' 구조라 지점을 넘기는 순간에만
+  interest: { rate: 0.2 },
   potion: { perReward: 8, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 16/32/38/96/224, 지점 수입의 약 2~4%). 15(수입의 6~8%, 7단계 15~20%)도 손이 안 갔음(플레이 피드백). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
 
   // ===== 로그라이크 =====
@@ -397,7 +400,7 @@ applyStatGrowth();
         <span class="chip" title="지금 지점의 적 건물. 부수면 다음 지점으로 넘어가요">🏯 건물 <b id="bhp"></b></span>
         <span class="chip" title="지금 지점의 보스. 잡으면 강화 카드를 골라요">👹 보스 <b id="boss"></b></span>
         <span class="chip" title="내 기지. 0이 되면 패배">🏰 기지 <b id="basehp"></b></span>
-        <span class="chip" title="이 지점에서 앞으로 잡을 수 있는 적. 건물을 일찍 부수면 남은 적 몫을 한 번에 받아요">⚔️ 남은 적 <b id="power"></b></span>
+        <span class="chip" title="이 지점에서 앞으로 잡을 수 있는 적. 건물을 일찍 부수면 남은 적 몫을 한 번에 받아요. 건물을 부술 때 가진 미네랄의 일부를 이자로 받아요(최대 이 지점 보스 보상)">⚔️ 남은 적 <b id="power"></b></span>
         <span class="chip" title="지금까지 잡은 적">☠️ <b id="kills">0</b></span>
       </span>
     </div>
@@ -677,6 +680,10 @@ function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 
   const m = locMul(p), t = B.fieldRegen.find(t => m < t.below);
   return t ? t.rate : 0;
 }
+function interestValue() {   // 지금 지점을 넘기면 받는 이자 (상한 = 이 지점 보스 보상)
+  const held = Math.max(0, mineral), cap = curStage().boss.reward;
+  return { held, cap, pay: Math.min(cap, Math.floor(held * CONFIG.interest.rate)) };
+}
 function advanceValue() {   // 지금 건물을 부수면 받는 조기 진격 지급: 남은 일반 적(안 나온 + 살아 있는, 소환 졸개 제외) × 처치 보상 × 그 지점 최대 전선 배율
   const mul = frontPoint(CONFIG.front.levels.length - 1).mul * CONFIG.enemy.advancePay, alive = enemies.filter(e => !e.boss && !e.summoned);
   const unspawned = Math.max(0, curStage().count - spawned), each = CONFIG.enemy.reward * (curStage().rewardMul ?? curStage().enemyMul);
@@ -855,18 +862,18 @@ function autoMerge() {
 }
 
 // ===== 수입 통계 (개발용) =====
-const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', refund: '해고', other: '카드/조건' };
+const INCOME_SRC = { auto: '자동', kill: '처치', boss: '보스', interest: '이자', refund: '해고', other: '카드/조건' };
 const income = new Map();   // 게임 시간(초, 정수) → 출처별 수입
 function earn(n, src) {
   mineral += n;
-  const s = Math.floor(playTime), b = income.get(s) || { auto: 0, kill: 0, boss: 0, other: 0 };
-  b[src] += n;
+  const s = Math.floor(playTime), b = income.get(s) || {};
+  b[src] = (b[src] || 0) + n;
   income.set(s, b);
   if (income.size > CONFIG.incomeStats.window + 5) income.delete(income.keys().next().value);   // 오래된 초부터 버림
 }
 function renderIncome() {
-  const win = CONFIG.incomeStats.window, from = playTime - win, sum = { auto: 0, kill: 0, boss: 0, other: 0 };
-  for (const [s, b] of income) if (s >= from) for (const k in sum) sum[k] += b[k];
+  const win = CONFIG.incomeStats.window, from = playTime - win, sum = Object.fromEntries(Object.keys(INCOME_SRC).map(k => [k, 0]));
+  for (const [s, b] of income) if (s >= from) for (const k in sum) sum[k] += b[k] || 0;
   const total = Object.values(sum).reduce((a, b) => a + b, 0);
   $('incomeStats').textContent = `최근 ${win}초 수입 (${CONFIG.incomeStats.key}로 끄기)\n`
     + Object.entries(INCOME_SRC).map(([k, label]) => `${label.padEnd(6, ' ')} ${sum[k].toFixed(0).padStart(6)}`).join('\n')
@@ -1162,6 +1169,8 @@ function step(dt) {
   enemies = enemies.filter(e => e.hp > 0);
   const advance = active?.hp <= 0;
   if (advance) {     // 건물을 부수면 다음 지점 (조기 진격 포함, 화면만 새 지점으로 옮김)
+    const it = interestValue();   // 이자: 조기 진격 지급 전 보유액 기준
+    if (it.pay > 0) { earn(it.pay, 'interest'); ui.toast(`💰 이자: 보유 ${Math.round(it.held)}의 ${Math.round(CONFIG.interest.rate * 100)}% → +${it.pay}${it.pay >= it.cap ? ' (상한)' : ''}`); }
     const adv = advanceValue();   // 조기 진격 지급 (남은 일반 적은 물러남)
     if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); ui.toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
     stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
@@ -1697,7 +1706,8 @@ function renderHud() {
   $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
   $('kills').textContent = kills;
   { const a = stage < FINAL ? advanceValue() : null;
-    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 건물 부수면 +${Math.round(a.pay)}` : ''}` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
+    const it = stage < FINAL ? interestValue() : null;
+    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 건물 부수면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   const pc = potionCost();
   $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;

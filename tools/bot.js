@@ -42,6 +42,11 @@ var SMART = (maxP, tgt, hpFrac) => { if (hpFrac > 0.9 && maxP >= 0.8 * tgt) { if
 // 전선 봇 2: 평소 전선 2단계, 인구가 차거나 지점의 적을 다 잡으면 본진으로 돌아와 합성 (본진 밖에선 합성이 안 돼서, 이게 없으면 인구가 찬 채로 멈춤)
 // 사용: post에 "IDLE = FRONT2; IDLE();"
 var FRONT2 = () => { const dr = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned)); if (!canSpawn() || dr) { if (mode !== 'hold') setMode('hold'); } else if (mode !== 'front' || frontLv !== 1) setMode('front', 1); };
+// 이자 비교용: 지점을 넘기기 전 보유 목표 = SAVE × (이자 상한에 닿는 보유액). 0이면 예전처럼 바로 씀. 포션은 목표와 상관없이 씀
+// 부대가 목표 전투력에 닿은 뒤부터만 쥔다(처음부터 쥐면 1번 지점에서 전부 짐: SAVE 0.5로 0/60)
+// 사용: post에 "SAVE = 0.5;"
+var SAVE = 0;
+var reserve = () => stage < FINAL ? SAVE * curStage().boss.reward / CONFIG.interest.rate : 0;
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   pre.level = consAll ? CONFIG.constraints.length : 0;
@@ -57,21 +62,22 @@ function botRun(maxSecs) {
     if (acc < 0.5) continue; acc = 0;
     const maxP = power(true), curP = power(false), tgt = target();
     const hpFrac = units.length ? units.reduce((a, u) => a + u.hp, 0) / units.reduce((a, u) => a + u.maxHp, 0) : 1;
+    const rsv = maxP >= tgt ? reserve() : 0;   // 이길 힘이 되면 그때부터 이자용으로 쥠
     const drained = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned));   // 이 지점의 적을 다 잡음 (더 벌 수 없음)
     if (mode === 'attack') {
       if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
-    } else if ((PREP || maxP >= tgt || (drained && mineral < 10)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) {   // 더 벌 수 없으면 모자라도 도전
+    } else if ((PREP || maxP >= tgt || (drained && mineral < 10 + rsv)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) {   // 더 벌 수 없으면 모자라도 도전
       const pairs = [...Array(9).keys()].some(i => units.filter(u => u.grade === i + 1 && inBase(u)).length >= 2);
       if (pairs) PREP = true; else { PREP = false; setMode('attack'); }   // 보스 전에 본진에서 1급까지 합친 뒤 공격 (합치면 전투력 추정이 내려가도 그대로 공격)
     }
     else IDLE(maxP, tgt, hpFrac);
-    while (buyCitizen()) {}
+    while (mineral - CONFIG.citizenCost >= rsv && buyCitizen()) {}
     auto.upTo = canSpawn() && !PREP ? 0 : 9;   // 평소엔 출전 기준 아래만 합성, 인구가 차거나 보스에 도전하기 전엔 1급까지
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
     let best = null; for (const [g, k] of [...groups.map(g => [g, 'atk']), ['all', 'def']]) { const lv = levels[g][k], w = UPG_W[g] ?? 1, c = upCostOf(g, k); if (w !== Infinity && lv < CONFIG.upgrades.maxLevel && (!best || c * w < best.c * best.w)) best = { g, k, c, w }; }
-    if (best && mineral >= best.c && (best.c <= 0.08 * value || drained)) { mineral -= best.c; levels[best.g][best.k]++; }
+    if (best && mineral - best.c >= rsv && (best.c <= 0.08 * value || drained)) { mineral -= best.c; levels[best.g][best.k]++; }
   }
   return { t: +(playTime / 60).toFixed(1), state, stage, finalMin: FT === null ? null : +((playTime - FT) / 60).toFixed(1), trait: run.traits[FINAL].name };
 }`;
