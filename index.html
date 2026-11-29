@@ -38,7 +38,7 @@ const CONFIG = {
   },
   autoMerge: { on: true, upTo: 0 },   // upTo 0 = 자동: 출전 기준 아래 등급(싸움에서 의미가 없어진 재료)만 바로 합침. 그 위는 플레이어가 직접(보스 전에 'N급 이하'로 올려 한 번에)
   // sortieHitMul: 전선 출전 기준(자동). 체력(원거리 기준)이 지금 일반 적 한 방의 이 배수 이상인 가장 낮은 급부터 전선에 나가고, 그 아래는 기지를 지킴(곧장 전선에 나가 합성도 못 하고 한두 대에 죽던 문제). 플레이어가 'N급 이상'으로 직접 고정할 수도 있음
-  front: { levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { on: true, below: 0.4, back: 0.9 }, sortieHitMul: 6, formation: { rowSize: 6, gap: 16 } },   // formation: 전선 대형 한 줄 인원, 간격(px)   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
+  front: { holdDist: 70, levels: [1.0, 1.3, 1.6], bossMargin: 90, chaseMargin: 40, autoRetreat: { on: true, below: 0.4, back: 0.9 }, sortieHitMul: 6, formation: { rowSize: 6, gap: 16 } },   // formation: 전선 대형 한 줄 인원, 간격(px)   // autoRetreat: 전선 모드에서 체력이 below 아래면 그 유닛만 적을 무시하고 본진 회복 구역으로, back까지 회복하면 전선 복귀 (한 마리씩 빼는 조작 부담·맨 앞 유닛 집중 점사 대책). 멀수록 오가는 길이 길고 현장 회복이 적어 늘 최대 전선이 정답은 아님   // 전선 모드: 고르는 처치 보상 배율 3단계. 전선은 지점 보스 영역(boss.guardRadius) + bossMargin 밖까지만 나감 (대형 폭 약 60 + 여유 30). 보스 영역 + chaseMargin 안의 적은 쫓지 않음 (근접 유닛이 쫓다 보스를 건드림)
   refundRate: 0.5,       // 해고 환급: 그 유닛에 실제로 들어간 미네랄 × 이 비율. 시민 값(2^(순위-1)) 기준이면 +2·복제 운으로 싸게 만든 고등급을 해고해 돈을 벌 수 있었음
   grades: [ // 순위 1~11의 이름/색/전장 표시 글자, 그리고 그 등급에서 랜덤으로 나오는 유닛 종류 (group = 업그레이드 그룹)
     { name: '9급', mark: '9', color: '#9e9e9e', units: [ { name: '민병', role: 'melee', group: 'warrior' }, { name: '투석꾼', role: 'ranged', group: 'splash' }, { name: '매사냥꾼', role: 'ranged', group: 'sniper' } ] },
@@ -1177,11 +1177,14 @@ function step(dt) {
                 : enemies.filter(e => near(e, BX, BY));
   const sm = mode === 'front' ? sortieMin() : 0, baseTargets = enemies.filter(e => near(e, BX, BY));
   const slots = mode === 'front' ? frontSlots(fp, units.filter(u => !u.order && !u.retreat && u.grade >= sm)) : null;
+  // 후퇴(본진 수비) 진형: 적이 오는 방향(지금 지점)으로 기지 앞 holdDist에 근거리 앞줄·원거리 뒷줄 (재현 플레이 피드백 2026-11-30: 전선을 끄며 진형이 없어져 원거리가 앞에 서고 전사가 막지 못함)
+  const holdSlots = mode === 'hold' ? (() => { const [sx, sy] = curStage().pos, d = Math.hypot(sx - BX, sy - BY) || 1, k = CONFIG.front.holdDist / d;
+    return frontSlots({ x: BX + (sx - BX) * k, y: BY + (sy - BY) * k }, units.filter(u => !u.order)); })() : null;
   units.forEach((u, i) => {
     motionOf(u).moving = false;
     u.cd = Math.max(0, u.cd - dt);
     if (u.order) return followOrder(u, dt);
-    const home = homePosition(i);
+    const home = (holdSlots && holdSlots.get(u.id)) || homePosition(i);
     // 후퇴: 본진 회복 구역 밖이면 적을 무시하고 먼저 구역 안으로 (돌아오다 구역 끝의 적에 붙잡혀 회복을 못 받던 문제)
     const outside = Math.hypot(u.x - BX, u.y - BY) >= B.regen.radius;
     const stay = mode === 'hold' || u.grade < sm;   // 후퇴, 또는 전선 출전 기준 미만 → 기지 지킴
