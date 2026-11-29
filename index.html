@@ -351,6 +351,13 @@ applyStatGrowth();
   .roster-member span { font-size: 12px; white-space: nowrap; }
   .simple #fieldBox { position: relative; padding: 0; background: transparent; }
   .simple #field { display: block; aspect-ratio: auto; height: auto; cursor: default; touch-action: auto; border: 1px solid #30434a; border-radius: 12px; }
+  #stageInfo {   /* 지금 지점의 특성: 전장 왼쪽 위에 항상 */
+    position: absolute; left: clamp(5px, 2vw, 14px); top: clamp(5px, 2vw, 14px); max-width: min(440px, 70%);
+    padding: 7px 10px; border: 1px solid #63756d; border-radius: 9px; background: #101c20ee; color: #f5e9cd;
+    font-size: 14px; line-height: 1.45; pointer-events: none;
+  }
+  #stageInfo .t { font-weight: 700; color: #ffd54f; font-size: 15px; }
+  #stageInfo small { color: #c9d3cf; }
   #bossProgress {
     position: absolute; right: clamp(5px, 2vw, 14px); bottom: clamp(5px, 2vw, 14px);
     padding: 6px 8px 8px; border: 1px solid #63756d; border-radius: 9px;
@@ -433,6 +440,7 @@ applyStatGrowth();
   <section id="fieldBox">
     <div class="fieldbar" data-dev><button id="dragMode"></button><span>전장을 끌어 화면 이동</span></div>
     <canvas id="field" aria-label="전투 지도"></canvas>
+    <div id="stageInfo" aria-live="polite" hidden></div>   <!-- 지금 지점의 웨이브·보스 특성 (재현 요청으로 추가, 모양은 정원 영역) -->
     <div id="bossProgress" role="group" aria-label="보스 진행도" hidden>
       <p id="bossCaption" role="status"></p>
       <ol id="bossTrack"></ol>
@@ -1019,7 +1027,15 @@ function traitLine(i, t, sts) {   // "1번 웨이브 [떼] · 보스 [강철]" (
   const S = i < FINAL ? sts[i] : null, wave = S && S.name !== '없음' ? `웨이브 <b>[${S.name}]</b> <small>${S.desc}</small> · ` : '';
   return `${i === FINAL ? '최종' : `${i + 1}번`} ${wave}보스 <b>[${t.name}]</b> <small>${t.desc}</small>`;
 }
+function renderStageInfo() {   // 전장 왼쪽 위: "2번 지점 · 웨이브 [요새] … · 보스 [소환사] …"
+  const box = $('stageInfo'); if (!box || DEV_UI || !run) return;
+  const i = Math.min(stage, FINAL), S = i < FINAL ? run.stageTraits[i] : null, B = run.traits[i];
+  const wave = S && S.name !== '없음' ? `<div>웨이브 <span class="t">[${S.name}]</span> <small>${S.desc}</small></div>` : '';
+  box.innerHTML = `<div class="t">${i === FINAL ? '최종 보스' : `${i + 1}번 지점`}</div>${wave}<div>보스 <span class="t">[${B.name}]</span> <small>${B.desc}</small></div>`;
+  box.hidden = false;
+}
 function renderRun() {
+  renderStageInfo();
   $('seedShow').textContent = run.seed;
   $('condList').innerHTML = run.constraints.map(c => `<li><b>제약: ${c.name}</b> <small>${c.desc}</small></li>`).join('')
     + `<li><small>난이도 ${run.level}단계 · 점수 배율 ×${run.mult.toFixed(2)}${run.test ? ` · <b style="color:#ffb74d">시험 난이도 ${CONFIG.baseDifficulty} (기록 안 남음)</b>` : ''}</small></li>`;
