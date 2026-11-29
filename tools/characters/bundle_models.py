@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / 'assets/characters'
-MODELS = {'warrior': 'warrior/warrior_animated.glb', 'sniper': 'sniper/sniper.glb', 'mage': 'mage/mage.glb'}
+MODELS = {'warrior': 'warrior/warrior_v2.glb', 'warriorV1': 'warrior/warrior_animated.glb', 'sniper': 'sniper/sniper.glb', 'mage': 'mage/mage.glb'}
 
 
 def bundle():
@@ -23,6 +23,7 @@ def bundle():
         stats[role] = dict(file=filename, triangles=triangles, meshes=len(doc['meshes']),
                            materials=len(doc['materials']), nodes=len(doc['nodes']),
                            animations=[a['name'] for a in doc.get('animations', [])],
+                           skins=len(doc.get('skins', [])), joints=sum(len(s['joints']) for s in doc.get('skins', [])),
                            sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
         data[role] = base64.b64encode(raw).decode()
     (ROOT/'models.js').write_text('// 직업별 원본 GLB의 바이너리 묶음. tools/characters/bundle_models.py로 갱신한다.\n'
