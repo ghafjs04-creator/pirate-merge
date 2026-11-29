@@ -70,6 +70,7 @@
 - `docs/balance-log.md`: 밸런스 측정 기록.
 - `docs/ref-map-analysis.md`: 원작 맵 분석(규칙과 수치만).
 - `tools/bot.js`: 밸런스 측정용 봇.
+- `tools/golden.js`, `tools/golden.json`: 기준 판 20판. 결과가 바뀌면 안 되는 작업 뒤 `await goldenCheck()`로 같은지 확인(빈 배열이면 같음). 밸런스를 바꾸면 `await goldenRecord()`로 다시 기록해요.
 
 ### 작업 규칙
 - 밸런스 숫자(확률, 비용, 능력치, 보상)는 코드에 직접 쓰지 말고 `CONFIG`에 모아요.

@@ -575,7 +575,7 @@ function renderShop() {
     box.appendChild(b);
   }
 }
-function openShop() { $('shop').hidden = false; renderShop(); }
+function openShop() { $('shop').hidden = false; shopOpen = true; renderShop(); }
 let run = null, cardRng = null, pendingPicks = 0;
 const G = {   // 시작 조건/카드의 apply(g)에 넘기는 도구
   cfg: CONFIG, base,
@@ -1029,8 +1029,18 @@ function homePosition(i) {
   return [BX - 20 + (i % 8) * 16, BY + 20 - Math.floor(i / 8) * 16];
 }
 
+// 전투 계산(step)이 화면에 알리는 곳은 모두 ui를 거친다(화면 그리기와 규칙 계산을 나눠 두면 봇·기준 판 비교·다른 엔진으로 옮기기가 쉬움)
+// step 안에서는 DOM을 직접 만지지 않는다. 판 흐름을 바꾸는 함수(showPick·endGame·chooseLegend)는 상태도 바꾸므로 그대로 부름
+let shopOpen = false;
+const ui = {
+  toast: text => toast(text),
+  list: () => renderList(),
+  run: () => renderRun(),
+  progress: () => { if (!DEV_UI) renderBossProgress(); },
+  battleView: () => { if (!DEV_UI) beginBattleView(); },
+};
 function step(dt) {
-  if (state !== 'play' || !$('shop').hidden) return;   // 카드 선택·상점이 열려 있으면 일시정지
+  if (state !== 'play' || shopOpen) return;   // 카드 선택·전설 고르기·상점이 열려 있으면 일시정지
   playTime += dt; stageTime += dt;
   potionCd = Math.max(0, potionCd - dt);
   if (stage < FINAL && spawned < curStage().count && (spawnTimer -= dt) <= 0) {   // 무리 출현: pack마리를 한꺼번에, 평균 속도(spawnEvery초에 1마리)와 지점 적 수는 그대로. 한 마리씩이면 전선에 닿지도 못하고 죽어 보스와의 차이가 컸음(플레이 피드백)
@@ -1038,9 +1048,9 @@ function step(dt) {
     while (n < pk && spawned < curStage().count && spawnEnemy()) { spawned++; n++; }
     if (n) spawnTimer = CONFIG.enemy.spawnEvery * pk;
   }
-  if (stage < FINAL && spawned >= curStage().count && !clearedNoted && !enemies.some(e => !e.boss && !e.summoned)) { clearedNoted = true; toast('이 지점의 적을 모두 소탕했다. 이제 보스와 건물만 남았다'); }
+  if (stage < FINAL && spawned >= curStage().count && !clearedNoted && !enemies.some(e => !e.boss && !e.summoned)) { clearedNoted = true; ui.toast('이 지점의 적을 모두 소탕했다. 이제 보스와 건물만 남았다'); }
   autoMerge();
-  if (units.length >= popCap()) { if (!popWarned && mineral >= CONFIG.citizenCost) { popWarned = true; toast('인구가 찼어요. 합성하면 다시 뽑을 수 있어요'); } }
+  if (units.length >= popCap()) { if (!popWarned && mineral >= CONFIG.citizenCost) { popWarned = true; ui.toast('인구가 찼어요. 합성하면 다시 뽑을 수 있어요'); } }
   else popWarned = false;
 
   const active = buildings[stage];   // 최종 보스 단계에서는 없음
@@ -1122,12 +1132,12 @@ function step(dt) {
   const Z = B.zoneWarn;
   zoneTrend += ((hpSum ? (dmgSum - healCap) / dt / hpSum : -R.perSec) - zoneTrend) * Math.min(1, dt / Z.smooth);   // 받은 피해 - 회복 능력 (최대체력 합 대비 초당)
   const losing = zoneTrend > Z.threshold;
-  if (losing && !zoneLosing && playTime - zoneWarnAt > Z.cooldown) { toast('⚠️ 본진 열세: 기지 근처 피해가 회복보다 커요'); zoneWarnAt = playTime; }
+  if (losing && !zoneLosing && playTime - zoneWarnAt > Z.cooldown) { ui.toast('⚠️ 본진 열세: 기지 근처 피해가 회복보다 커요'); zoneWarnAt = playTime; }
   zoneLosing = losing;
   const top = topGrade();
   for (const u of units) if (isVital(u, top)) {   // 주요 유닛 위험 알림
     const f = u.hp / u.maxHp;
-    if (!u.warned && f < B.vital.below && f > 0) { u.warned = true; toast(`⚠️ ${gradeName(u.grade)} ${u.name} 체력 ${Math.round(f * 100)}%`); }
+    if (!u.warned && f < B.vital.below && f > 0) { u.warned = true; ui.toast(`⚠️ ${gradeName(u.grade)} ${u.name} 체력 ${Math.round(f * 100)}%`); }
     else if (f > B.vital.reset) u.warned = false;
   }
 
@@ -1154,17 +1164,17 @@ function step(dt) {
   const advance = active?.hp <= 0;
   if (advance) {     // 건물을 부수면 다음 지점 (조기 진격 포함, 화면만 새 지점으로 옮김)
     const adv = advanceValue();   // 조기 진격 지급 (남은 일반 적은 물러남)
-    if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
+    if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); ui.toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
     stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
-    if (!DEV_UI) beginBattleView();
+    ui.battleView();
     spawnBoss(stage);
-    renderRun();
+    ui.run();
   }
-  if (!DEV_UI && (bossDefeated || advance)) renderBossProgress();
+  if (bossDefeated || advance) ui.progress();
   if (units.some(u => u.hp <= 0)) {
     units = units.filter(u => u.hp > 0);
     selected = selected.filter(id => units.some(u => u.id === id));
-    renderList();
+    ui.list();
   }
   if (state === 'play' && base.hp <= 0) endGame(false);   // 기지가 부서지면 게임오버 (CLAUDE.md)
   if (state === 'play' && pendingPicks > 0) showPick();
@@ -1947,7 +1957,7 @@ $('quit').onclick = () => {
   recordResult(run.level, false);
   location.reload();
 };
-$('shopClose').onclick = () => { $('shop').hidden = true; };
+$('shopClose').onclick = () => { $('shop').hidden = true; shopOpen = false; };
 $('shopBtn').onclick = () => { if (state === 'play') openShop(); };
 
 let last = performance.now();
