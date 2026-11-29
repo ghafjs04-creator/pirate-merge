@@ -46,6 +46,7 @@ var FRONT2 = () => { const dr = stage >= FINAL || (spawned >= curStage().count &
 // 부대가 목표 전투력에 닿은 뒤부터만 쥔다(처음부터 쥐면 1번 지점에서 전부 짐: SAVE 0.5로 0/60)
 // 사용: post에 "SAVE = 0.5;"
 var SAVE = 0;
+var ATTACK = false;   // true면 예전처럼 힘이 되면 총공격(dev 비교용)
 // 자동 부활 등급: 이 순위 이상 유닛은 쓰러지면 미네랄을 내고 다시 일어남 (0 = 끔). 바꾸려면 post에 "autoPotion = 0;". 바꾸려면 post에 "autoPotion = 0;" (botStart가 먼저 AUTO_POTION을 넣음)
 var AUTO_POTION = 1;
 var reserve = () => stage < FINAL ? SAVE * curStage().boss.reward / CONFIG.interest.rate : 0;
@@ -72,7 +73,7 @@ function botRun(maxSecs) {
     } else if (hpFrac <= 0.85 && potionCost() > 0 && mineral >= potionCost() && (PREP || maxP >= tgt || drained)) { $('potion').disabled = false; $('potion').click(); }   // 자동 회복이 없어서 공격 전에 포션으로 채움
     else if ((PREP || maxP >= tgt || (drained && mineral < 10 + rsv)) && (hpFrac > (mode === 'front' ? 0.7 : 0.85) || (drained && mineral < potionCost()))) {   // 회복이 없으니 더 벌 수 없고 포션 살 돈도 없으면 다친 채로 도전   // 더 벌 수 없으면 모자라도 도전
       const pairs = [...Array(9).keys()].some(i => units.filter(u => u.grade === i + 1 && inBase(u)).length >= 2);
-      if (pairs) PREP = true; else { PREP = false; setMode('attack'); }   // 보스 전에 본진에서 1급까지 합친 뒤 공격 (합치면 전투력 추정이 내려가도 그대로 공격)
+      if (pairs) PREP = true; else { PREP = false; if (ATTACK) setMode('attack'); }   // 디펜스 바탕(2026-11-30)부터 총공격 버튼이 없어 기본은 공격하지 않고 보스가 오기를 기다림   // 보스 전에 본진에서 1급까지 합친 뒤 공격 (합치면 전투력 추정이 내려가도 그대로 공격)
     }
     else IDLE(maxP, tgt, hpFrac);
     while (mineral - CONFIG.citizenCost >= rsv && buyCitizen()) {}

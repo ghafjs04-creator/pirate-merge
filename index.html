@@ -447,10 +447,10 @@ applyStatGrowth();
       <span class="res" title="동시에 가질 수 있는 유닛 수. 차면 합성해서 자리를 비워요">👥 유닛 <b id="pop"></b></span>
       <span class="chips">
         <span class="chip" title="지점 5곳을 차례로 부수고 최종 보스를 잡으면 클리어">📍 지점 <b id="stage"></b></span>
-        <span class="chip" title="지금 지점의 적 건물. 부수면 다음 지점으로 넘어가요">🏯 건물 <b id="bhp"></b></span>
+        <span class="chip" hidden title="지금 지점의 적 건물. 보스를 잡으면 무너져요">🏯 건물 <b id="bhp"></b></span>
         <span class="chip" title="지금 지점의 보스. 잡으면 강화 카드를 골라요">👹 보스 <b id="boss"></b></span>
         <span class="chip" title="내 기지. 0이 되면 패배">🏰 기지 <b id="basehp"></b></span>
-        <span class="chip" title="이 지점에서 앞으로 잡을 수 있는 적. 건물을 일찍 부수면 남은 적 몫을 한 번에 받아요. 건물을 부술 때 가진 미네랄의 일부를 이자로 받아요(최대 이 지점 보스 보상)">⚔️ 남은 적 <b id="power"></b></span>
+        <span class="chip" title="이 지점에서 앞으로 나올 적. 웨이브가 끝나기 전에 보스를 잡으면 남은 적 몫을 한 번에 받아요. 보스를 잡아 다음 지점으로 넘어갈 때 가진 미네랄의 일부를 이자로 받아요(최대 이 지점 보스 보상)">⚔️ 남은 적 <b id="power"></b></span>
         <span class="chip" title="지금까지 잡은 적">☠️ <b id="kills">0</b></span>
         <span class="chip tipable" id="diffChip" tabindex="0">⚙️ 난이도 <b id="diffShow">-</b></span>
       </span>
@@ -466,8 +466,8 @@ applyStatGrowth();
         <span id="mergePreview" class="preview"></span>
       </div>
       <div class="grp"><span class="gl">명령 (오른쪽일수록 위험하지만 보상이 큼)</span>
-        <button id="attack" class="mode" aria-pressed="false" title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">총공격</button>
-        <button id="hold" class="mode on" aria-pressed="true" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서 합성할 수 있어요">후퇴</button>
+        <button id="attack" class="mode" aria-pressed="false" hidden title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">총공격</button>
+        <button id="hold" class="mode on" aria-pressed="true" title="우클릭으로 보낸 유닛까지 모두 불러들여 본진 앞 진형으로 돌아가요. 평소에는 늘 본진 앞에서 지켜요">본진 복귀</button>
         <button id="front0" class="mode front" data-lv="0" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
         <button id="front1" class="mode front" data-lv="1" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
         <button id="front2" class="mode front" data-lv="2" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
@@ -1267,16 +1267,17 @@ function step(dt) {
   for (const e of enemies) if (e.hp <= 0) {
     kills++; earn(e.boss ? e.reward : e.reward * locMul(e), e.boss ? 'boss' : 'kill');
     if (e.boss) bossDefeated = true;
+    if (e.boss && !e.final && e.stage === stage && active) active.hp = 0;   // 보스를 잡으면 그 지점 건물이 무너져 다음 지점으로 (재현 결정, 2026-11-30: 디펜스 바탕에서 보스를 본진에서 잡은 뒤 건물까지 가는 단계가 번거로움)
     if (e.final) endGame(true);
     else if (e.boss) pendingPicks++;
   }
   enemies = enemies.filter(e => e.hp > 0);
   const advance = active?.hp <= 0;
-  if (advance) {     // 건물을 부수면 다음 지점 (조기 진격 포함, 화면만 새 지점으로 옮김)
+  if (advance) {     // 보스를 잡으면(건물이 무너지면) 다음 지점. 웨이브가 끝나기 전에 잡았으면 남은 적 몫을 한 번에 (화면만 새 지점으로 옮김)
     const it = interestValue();   // 이자: 조기 진격 지급 전 보유액 기준
     if (it.pay > 0) { earn(it.pay, 'interest'); ui.toast(`💰 이자: 보유 ${Math.round(it.held)}의 ${Math.round(CONFIG.interest.rate * 100)}% → +${it.pay}${it.pay >= it.cap ? ' (상한)' : ''}`); }
     const adv = advanceValue();   // 조기 진격 지급 (남은 일반 적은 물러남)
-    if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); ui.toast(`조기 진격: 남은 적 ${adv.n}마리 × 최대 전선 ×${adv.mul.toFixed(2)} → 미네랄 +${Math.round(adv.pay)}`); }
+    if (adv.n > 0) { enemies = enemies.filter(e => e.boss || e.summoned); earn(adv.pay, 'kill'); ui.toast(`보스를 일찍 잡아 남은 적 ${adv.n}마리 몫 → 미네랄 +${Math.round(adv.pay)}`); }
     stage++; spawnTimer = CONFIG.enemy.spawnEvery; stageTime = 0; spawned = 0; clearedNoted = false;
     ui.battleView();
     spawnBoss(stage);
@@ -1824,7 +1825,7 @@ function renderHud() {
   $('kills').textContent = kills;
   { const a = stage < FINAL ? advanceValue() : null;
     const it = stage < FINAL ? interestValue() : null;
-    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 건물 부수면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
+    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 보스 잡으면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   { const tg = potionTargets(), pc = tg.reduce((sum, u) => sum + healCost(u), 0), nSel = units.filter(u => selected.includes(u.id)).length;
     $('potion').textContent = `${nSel ? '고른 유닛' : '다친 유닛'} 회복 (${Math.ceil(pc)})`;
