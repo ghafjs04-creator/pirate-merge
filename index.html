@@ -351,6 +351,7 @@ applyStatGrowth();
   .roster-member span { font-size: 12px; white-space: nowrap; }
   .simple #fieldBox { position: relative; padding: 0; background: transparent; }
   .simple #field { display: block; aspect-ratio: auto; height: auto; cursor: default; touch-action: auto; border: 1px solid #30434a; border-radius: 12px; }
+  #selBox { position: absolute; border: 1px solid #7cfc00; background: #7cfc0022; pointer-events: none; }
   #stageInfo {   /* 지금 지점의 특성: 전장 왼쪽 위에 항상 */
     position: absolute; left: clamp(5px, 2vw, 14px); top: clamp(5px, 2vw, 14px); max-width: min(440px, 70%);
     padding: 7px 10px; border: 1px solid #63756d; border-radius: 9px; background: #101c20ee; color: #f5e9cd;
@@ -440,6 +441,7 @@ applyStatGrowth();
   <section id="fieldBox">
     <div class="fieldbar" data-dev><button id="dragMode"></button><span>전장을 끌어 화면 이동</span></div>
     <canvas id="field" aria-label="전투 지도"></canvas>
+    <div id="selBox" hidden></div>
     <div id="stageInfo" aria-live="polite" hidden></div>   <!-- 지금 지점의 웨이브·보스 특성 (재현 요청으로 추가, 모양은 정원 영역) -->
     <div id="bossProgress" role="group" aria-label="보스 진행도" hidden>
       <p id="bossCaption" role="status"></p>
@@ -453,7 +455,7 @@ applyStatGrowth();
   </section>
   <section id="unitBox">
     <h2>유닛 (<span id="count">0</span>) · 선택 <span id="selCount">0</span></h2>
-    <p class="hint">등급 줄을 누르면 펼쳐져요. 유닛을 골라(목록 클릭, PC는 전장에서 Shift+드래그) 전장 빈 곳을 누르면 그리로 이동해요. 같은 등급 2마리를 고르면 합성 버튼이 켜져요.</p>
+    <p class="hint">등급 줄을 누르면 펼쳐져요. PC: 전장에서 왼쪽 드래그로 여러 마리 선택(Shift는 더하기), 왼쪽 클릭으로 한 마리, 오른쪽 클릭으로 이동(도착하면 그 자리에서 싸움, 명령 버튼을 누르면 풀림), 오른쪽 드래그로 화면 이동. 목록을 눌러도 골라져요. 같은 등급 2마리를 고르면 합성 버튼이 켜져요.</p>
     <div class="squads">
       <button id="selAll">전체 선택</button>
       <button id="selNone">선택 해제</button>
@@ -1593,6 +1595,11 @@ function drawArena() {
     actors.push({ ...actor, source:actor, ...point, face: Math.atan2(facing.y - point.y, facing.x - point.x) });
   }
   drawEffects(project, worldScale, zoom);
+  const now = performance.now(); clickMarks = clickMarks.filter(m => now - m.at < 500);
+  for (const m of clickMarks) {   // 오른쪽 클릭 이동 목표: 줄어드는 초록 고리
+    const q = project(m.x, m.y), f = 1 - (now - m.at) / 500;
+    ctx.save(); ctx.strokeStyle = `rgba(124,252,0,${f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, 6 + 14 * f, 3 + 7 * f, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
   const top = topGrade();
   for (const actor of actors.sort((a, b) => a.y - b.y)) {
     if (actor.fort) drawArenaFort(actor, zoom);
@@ -1601,6 +1608,9 @@ function drawArena() {
     else {
       const r = arenaUnitRadius(actor), y = actor.y - r * 0.72;
       drawShadow(actor.x, y, r);
+      if (selected.includes(actor.id)) {   // 고른 유닛: 발밑 노란 고리
+        ctx.save(); ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(actor.x, actor.y, r * 0.95, r * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
       drawUnitModel(ctx, actor, actor.x, y, r, actor.grade === LEGEND ? 11 : 0);
       if (actor.hp < actor.maxHp || isVital(actor, top)) {
         const color = actor.hp < actor.maxHp * B.vital.below ? '#ee826b' : '#87d4ac';
@@ -1797,9 +1807,21 @@ function mergeGrade(gr) {   // 본진 안의 이 등급을 두 마리씩 모두 
   renderList();
 }
 
-function followOrder(u, dt) {  // 직접 이동: 도착할 때까지는 싸우지 않고, 도착하면 명령을 풀고 자동 전투로 복귀
-  moveTo(u, u.order.x, u.order.y, dt);
-  if (Math.hypot(u.x - u.order.x, u.y - u.order.y) < 6) delete u.order;
+function followOrder(u, dt) {  // 직접 이동: 가는 동안은 싸우지 않고, 도착하면 그 자리에서 사거리 안의 적만 침(쫓지 않음). 모드 버튼(후퇴·전선·총공격)을 누르면 풀림
+  if (!u.order.arrived) {
+    moveTo(u, u.order.x, u.order.y, dt);
+    if (Math.hypot(u.x - u.order.x, u.y - u.order.y) < 6) u.order.arrived = true;
+    return;
+  }
+  const t = nearest(u, enemies.filter(e => reach(u, e) <= u.range));
+  if (t) fight(u, t, dt, CONFIG.grades[u.grade - 1].color);
+}
+function orderMove(sel, x, y) {   // 선택한 유닛을 (x, y) 주변으로. 여러 마리면 목표 주변에 둥글게 퍼져서 도착 (첫 마리는 정확히 그 지점)
+  sel.forEach((s, i) => {
+    const k = Math.ceil(i / 6), a = i * Math.PI / 3 + k, o = { x: x + Math.cos(a) * 16 * k, y: y + Math.sin(a) * 16 * k };
+    if (DEV_UI) { o.x = clampF(o.x); o.y = clampF(o.y); } else confineToBattle(o);
+    s.order = o;
+  });
 }
 
 let toastTimer;
@@ -1843,12 +1865,17 @@ function pointerScreen(e) {
   return { x: (e.clientX - r.left - field.clientLeft) * (DEV_UI ? V : VIEWPORT.width) / field.clientWidth,
            y: (e.clientY - r.top - field.clientTop) * (DEV_UI ? V : VIEWPORT.height) / field.clientHeight };
 }
+// 새 화면 마우스 조작(재현 요청, 2026-11-30, 스타크래프트식): 왼쪽 드래그 = 박스 선택(Shift는 더하기), 왼쪽 클릭 = 그 유닛 선택, 오른쪽 클릭 = 선택한 유닛 이동,
+// 오른쪽 드래그 = 화면 이동. 터치는 예전 그대로(드래그 = 화면 이동, 누르기 = 유닛 정보)
+field.oncontextmenu = e => e.preventDefault();
 field.onpointerdown = e => {
-  if (!e.isPrimary || e.button !== 0 || (!DEV_UI && !camera.view)) return;
+  if (!e.isPrimary || (!DEV_UI && !camera.view)) return;
+  if (DEV_UI ? e.button !== 0 : e.button !== 0 && e.button !== 2) return;
   const p = pointerScreen(e);
   field.setPointerCapture(e.pointerId);
   if (!DEV_UI) {
-    drag = { screen: p, clientX: e.clientX, clientY: e.clientY, moved: false };
+    const mouse = e.pointerType === 'mouse';
+    drag = { screen: p, start: p, clientX: e.clientX, clientY: e.clientY, moved: false, button: e.button, mouse, box: mouse && e.button === 0, add: e.shiftKey };
     return;
   }
   const x = clampF(p.x + cam.x), y = clampF(p.y + cam.y);
@@ -1859,6 +1886,7 @@ field.onpointermove = e => {
   const p = pointerScreen(e), dx = p.x - drag.screen.x, dy = p.y - drag.screen.y;
   if (Math.hypot(e.clientX - (drag.clientX ?? e.clientX - dx), e.clientY - (drag.clientY ?? e.clientY - dy)) > CAMERA.dragThreshold) drag.moved = true;
   if (!drag.moved) return;
+  if (!DEV_UI && drag.box) { drag.end = p; drawSelBox(drag.start, p); return; }
   if (!DEV_UI) {
     if (camera.locked && state === 'play' && camera.zoom > 1 && $('shop').hidden) {
       camera.panX -= dx / camera.zoom;
@@ -1885,7 +1913,23 @@ field.onpointerup = e => {
   const d = drag;
   drag = null;
   if (!DEV_UI) {
-    if (!d.moved && state === 'play') inspectArenaUnit(pointerScreen(e));
+    const p = pointerScreen(e);
+    if (d.box) drawSelBox(null);
+    if (state !== 'play') return;
+    if (d.button === 2) {   // 오른쪽 클릭: 선택한 유닛을 그 자리로 (드래그였으면 화면 이동이라 무시)
+      if (d.moved) return;
+      const sel = units.filter(u => selected.includes(u.id));
+      if (!sel.length) return toast('유닛을 먼저 고른 뒤 오른쪽 클릭하세요 (전장에서 드래그하거나 목록에서 클릭)');
+      const w = screenToWorld(p.x, p.y);
+      orderMove(sel, w.x, w.y);
+      clickMarks.push({ x: w.x, y: w.y, at: performance.now() });
+      return;
+    }
+    if (d.box && d.moved) return boxSelect(d.start, p, d.add);
+    const u = inspectArenaUnit(p);
+    if (d.mouse) {   // 왼쪽 클릭: 그 유닛만 선택(Shift는 넣고 빼기), 빈 곳이면 선택 그대로
+      if (u) d.add ? toggleSelect(u.id) : selectOnly([u.id]);
+    }
     return;
   }
   if (d.moved && !d.box) return;
@@ -1909,13 +1953,29 @@ function inspectArenaUnit(point) {
     if (hit < bestHit) { best = unit; bestHit = hit; }
   }
   $('rosterList').querySelector('.inspected')?.classList.remove('inspected');
-  if (!best) return;
+  if (!best) return null;
   const row = $('rosterList').querySelector(`[data-id="${best.id}"]`);
-  if (!row) return;
+  if (!row) return best;
   row.classList.add('inspected');
   const list = $('rosterList'), area = list.getBoundingClientRect(), item = row.getBoundingClientRect();
   if (item.top < area.top) list.scrollTop += item.top - area.top;
   else if (item.bottom > area.bottom) list.scrollTop += item.bottom - area.bottom;
+  return best;
+}
+let clickMarks = [];   // 오른쪽 클릭으로 찍은 이동 목표 표시 (잠깐)
+function drawSelBox(a, b) {   // 박스 선택 사각형 (DOM, 화면 좌표 → 전장 상자 안의 px)
+  const box = $('selBox'); if (!box) return;
+  if (!a) { box.hidden = true; return; }
+  const k = field.clientWidth / VIEWPORT.width, x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  Object.assign(box.style, { left: field.offsetLeft + field.clientLeft + x * k + 'px', top: field.offsetTop + field.clientTop + y * k + 'px',
+    width: Math.abs(a.x - b.x) * k + 'px', height: Math.abs(a.y - b.y) * k + 'px' });
+  box.hidden = false;
+}
+function boxSelect(a, b, add) {   // 화면 사각형 안에 몸이 보이는 유닛 선택 (몸 중앙 = 발 위치에서 반지름만큼 위)
+  const [x1, x2] = [a.x, b.x].sort((p, q) => p - q), [y1, y2] = [a.y, b.y].sort((p, q) => p - q);
+  const ids = units.filter(u => { const f = worldToScreen(u.x, u.y), r = arenaUnitRadius(u);
+    return f.x >= x1 - r * 0.5 && f.x <= x2 + r * 0.5 && f.y - r >= y1 - r && f.y - r <= y2 + r * 0.3; }).map(u => u.id);
+  selectOnly(add ? [...new Set([...selected, ...ids])] : ids);
 }
 
 function fieldTap(x, y) {
@@ -1924,10 +1984,7 @@ function fieldTap(x, y) {
   if (u && dist(u, { x, y }) < 14) return toggleSelect(u.id);
   const sel = units.filter(u => selected.includes(u.id));
   if (!sel.length) return toast('유닛을 먼저 선택한 뒤 전장을 클릭하세요');
-  sel.forEach((s, i) => {   // 여러 마리면 목표 주변에 둥글게 퍼져서 도착 (첫 마리는 정확히 그 지점)
-    const k = Math.ceil(i / 6), a = i * Math.PI / 3 + k;
-    s.order = { x: clampF(x + Math.cos(a) * 16 * k), y: clampF(y + Math.sin(a) * 16 * k) };
-  });
+  orderMove(sel, x, y);
 }
 
 $('selAll').onclick = () => selectOnly(units.map(u => u.id));
