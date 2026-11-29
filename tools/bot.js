@@ -69,7 +69,7 @@ function botRun(maxSecs) {
     auto.upTo = canSpawn() && !PREP ? 0 : 9;   // 평소엔 출전 기준 아래만 합성, 인구가 차거나 보스에 도전하기 전엔 1급까지
     const value = units.reduce((a, u) => a + 2 ** ((u.grade - 1) / 1.2), 0) * CONFIG.citizenCost;
     const groups = [...new Set(units.filter(u => u.grade >= 8).map(u => u.group))];
-    let best = null; for (const g of groups) for (const k of ['atk', 'def']) { const lv = levels[g][k], w = UPG_W[g] ?? 1; if (w !== Infinity && lv < CONFIG.upgrades.maxLevel && (!best || upCost(lv) * w < best.c * best.w)) best = { g, k, c: upCost(lv), w }; }
+    let best = null; for (const [g, k] of [...groups.map(g => [g, 'atk']), ['all', 'def']]) { const lv = levels[g][k], w = UPG_W[g] ?? 1, c = upCostOf(g, k); if (w !== Infinity && lv < CONFIG.upgrades.maxLevel && (!best || c * w < best.c * best.w)) best = { g, k, c, w }; }
     if (best && mineral >= best.c && (best.c <= 0.08 * value || drained)) { mineral -= best.c; levels[best.g][best.k]++; }
   }
   return { t: +(playTime / 60).toFixed(1), state, stage, finalMin: FT === null ? null : +((playTime - FT) / 60).toFixed(1), trait: run.traits[FINAL].name };

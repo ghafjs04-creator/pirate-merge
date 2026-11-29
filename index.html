@@ -123,11 +123,13 @@ const CONFIG = {
     baseCost: 8,          // 0→1레벨 비용. 초반 1~2레벨이 시민과 견줄 만하게 (40이면 초반엔 시민이 10배 나았음)
     costGrowth: 2,        // 레벨마다 비용 ×2. 한 줄 최대까지 약 8,200으로 예전(40부터 ×1.6, 약 7,300)과 비슷해 후반은 그대로
     maxLevel: 10,
+    // 방어는 기능별 3줄을 하나로 합침(재현 결정, 2026-11-29): 기능마다 내용이 같고(받는 피해 ÷) 판마다 살 이유가 안 바뀌었음. 부대 전체에 먹으니 가격은 한 줄의 3배(5레벨까지 744 = 예전 3줄 합)
+    defCostMul: 3,
   },
   potion: { perReward: 8, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 16/32/38/96/224, 지점 수입의 약 2~4%). 15(수입의 6~8%, 7단계 15~20%)도 손이 안 갔음(플레이 피드백). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
 
   // ===== 로그라이크 =====
-  // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(그룹, 'atk'|'def', n), g.unit(순위), g.enemies(살아 있는 적)
+  // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(기능, 'atk', n) 또는 g.up('all', 'def', n), g.unit(순위), g.enemies(살아 있는 적)
   // 시작 조건 카드는 뺐다(사용자 결정): 남은 조건이 기준선과 거의 차이가 없어 고를 이유가 약했고, 도박형이 1장뿐이었음
   // 난이도 단계: 0단계는 제약 없음, k단계는 아래 목록의 앞에서 k개를 켬(위로 갈수록 쉬운 제약). mult = 점수 배율에 더해지는 값
   // 점수 = scoreBase × (1 + 켠 제약 mult 합). 클리어 시간은 점수에 안 들어감 (타임어택 없음, 경쟁은 난이도별 연승 기록)
@@ -149,8 +151,8 @@ const CONFIG = {
   cards: [
     { name: '광역 훈련',     desc: '광역 공격 +2 (범위·주변 피해도)', apply: g => g.up('splash', 'atk', 2) },   // 그룹 카드 4장을 기능 3장으로
     { name: '저격 훈련',     desc: '저격 공격 +2', apply: g => g.up('sniper', 'atk', 2) },
-    { name: '전사 훈련',     desc: '전사 공격·방어 +1', apply: g => { g.up('warrior', 'atk'); g.up('warrior', 'def'); } },
-    { name: '전군 정비',     desc: '모든 기능 방어 +1', apply: g => Object.keys(g.cfg.groups).forEach(k => g.up(k, 'def')) },
+    { name: '전사 훈련',     desc: '전사 공격 +2', apply: g => g.up('warrior', 'atk', 2) },   // 예전 '전사 공격·방어 +1'(방어를 한 줄로 합치며 바꿈)
+    { name: '전군 정비',     desc: '방어 +1', apply: g => g.up('all', 'def') },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
     { name: '약초 재배',     desc: '포션 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.perReward *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
@@ -549,7 +551,8 @@ let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTime
 const base = { x: BX, y: BY, hp: B.baseHp, maxHp: B.baseHp };
 const buildings = STAGES.map(s => ({ x: s.pos[0], y: s.pos[1], hp: s.buildingHp, maxHp: s.buildingHp }));
 const auto = { ...CONFIG.autoMerge };
-const levels = Object.fromEntries(Object.keys(CONFIG.groups).map(g => [g, { atk: 0, def: 0 }]));
+const levels = Object.fromEntries(Object.keys(CONFIG.groups).map(g => [g, { atk: 0 }]));
+levels.all = { def: 0 };   // 방어는 모든 유닛 공통 한 줄
 const SHOP = CONFIG.legendShop, shop = { x: SHOP.pos[0], y: SHOP.pos[1] };
 const legendLv = Object.fromEntries(SHOP.items.map(i => [i.id, 0]));
 const legendVal = id => SHOP.items.find(i => i.id === id).per * legendLv[id];
@@ -594,14 +597,15 @@ function buyCitizen() {   // 시민 1명 (정예 징병이면 일부 8급). 봇�
   return true;
 }
 
-const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * levels[u.group][kind] : 1;
+const upMul = (u, kind) => u.group ? 1 + CONFIG.upgrades[kind + 'PerLevel'] * (kind === 'def' ? levels.all.def : levels[u.group].atk) : 1;
 const splashOf = g => {   // 광역 범위·주변 피해 (공격 업그레이드 레벨만큼 커짐)
   const s = CONFIG.groups[g].splash, lv = levels[g].atk;
   return s && { radius: s.radius + (s.radiusPerLevel || 0) * lv, mul: s.mul + (s.mulPerLevel || 0) * lv };
 };
-const upFxText = g => {   // 업그레이드 효과를 글로 (공격 +%, 받는 피해 -%, 광역은 범위·주변 피해)
-  const a = 1 + CONFIG.upgrades.atkPerLevel * levels[g].atk, d = 1 + CONFIG.upgrades.defPerLevel * levels[g].def, s = splashOf(g);
-  return `공격 +${Math.round((a - 1) * 100)}%${s ? ` (범위 ${s.radius} · 주변 피해 ${Math.round(s.mul * 100)}%)` : ''} · 받는 피해 −${Math.round((1 - 1 / d) * 100)}% (버티는 체력 ×${d.toFixed(1)})`;
+const upFxText = g => {   // 업그레이드 효과를 글로 (공격 +%, 광역은 범위·주변 피해 / 방어는 받는 피해 -%)
+  if (g === 'all') { const d = 1 + CONFIG.upgrades.defPerLevel * levels.all.def; return `모든 유닛 받는 피해 −${Math.round((1 - 1 / d) * 100)}% (버티는 체력 ×${d.toFixed(1)})`; }
+  const a = 1 + CONFIG.upgrades.atkPerLevel * levels[g].atk, s = splashOf(g);
+  return `공격 +${Math.round((a - 1) * 100)}%${s ? ` (범위 ${s.radius} · 주변 피해 ${Math.round(s.mul * 100)}%)` : ''}`;
 };
 function statHtml(u) {   // 기본 + 업그레이드 추가분. 방어는 받는 피해를 나누므로 '버티는 체력'으로 보여 줌
   const R = v => v < 20 ? +v.toFixed(1) : Math.round(v);   // 낮은 등급은 소수 한 자리
@@ -610,6 +614,7 @@ function statHtml(u) {   // 기본 + 업그레이드 추가분. 방어는 받는
   return `<span class="st" title="공격력 기본${ab ? ' + 공격 업그레이드' : ''} · 체력 기본${hb ? ' + 방어 업그레이드로 늘어난 버티는 체력(받는 피해가 줄어든 만큼)' : ''}">⚔ ${atk}${ab ? `<span class="up">+${ab}</span>` : ''} · ❤ ${hp}${hb ? `<span class="up">+${hb}</span>` : ''}</span>`;
 }
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
+const upCostOf = (g, k) => upCost(levels[g][k]) * (k === 'def' ? CONFIG.upgrades.defCostMul : 1);
 const potionCost = () => Math.round(CONFIG.potion.perReward * curStage().rewardMul);   // 지점 수입에 맞춘 가격 (최종 보스 단계는 5번 기준)
 const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
 const canSpawn = () => units.length < popCap() && state === 'play';
@@ -1665,8 +1670,9 @@ function renderHud() {
   $('potion').disabled = potionCd > 0 || mineral < pc || state !== 'play';
   for (const b of $('ups').querySelectorAll('button')) {
     const lv = levels[b.dataset.g][b.dataset.k], max = lv >= CONFIG.upgrades.maxLevel;
-    b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${upCost(lv)})`}`;
-    b.disabled = max || mineral < upCost(lv) || state !== 'play';
+    const c = upCostOf(b.dataset.g, b.dataset.k);
+    b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${c})`}`;
+    b.disabled = max || mineral < c || state !== 'play';
   }
   for (const d of $('ups').querySelectorAll('[data-fx]')) d.textContent = upFxText(d.dataset.fx);
 }
@@ -1756,13 +1762,16 @@ $('potion').onclick = () => {
 for (const [g, info] of Object.entries(CONFIG.groups)) {
   const row = document.createElement('div');
   row.className = 'uprow';
-  row.innerHTML = `<span style="color:${info.color}">${info.icon} ${info.label}</span><button data-g="${g}" data-k="atk"></button><button data-g="${g}" data-k="def"></button><div class="upfx" data-fx="${g}"></div>`;
+  row.innerHTML = `<span style="color:${info.color}">${info.icon} ${info.label}</span><button data-g="${g}" data-k="atk"></button><div class="upfx" data-fx="${g}"></div>`;
   $('ups').appendChild(row);
 }
+{ const row = document.createElement('div'); row.className = 'uprow';   // 방어: 모든 유닛 공통 한 줄
+  row.innerHTML = `<span style="color:#cfd8dc">❤ 방어 (전체)</span><button data-g="all" data-k="def"></button><div class="upfx" data-fx="all"></div>`;
+  $('ups').appendChild(row); }
 $('ups').onclick = e => {
   const b = e.target.closest('button');
   if (!b || state !== 'play') return;
-  const L = levels[b.dataset.g], k = b.dataset.k, c = upCost(L[k]);
+  const L = levels[b.dataset.g], k = b.dataset.k, c = upCostOf(b.dataset.g, k);
   if (mineral < c || L[k] >= CONFIG.upgrades.maxLevel) return;
   mineral -= c; L[k]++;
   renderList();   // 유닛 목록의 공격·체력 보너스도 바로 갱신
