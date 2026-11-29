@@ -486,6 +486,11 @@ applyStatGrowth();
   <p>강화 카드 1장을 고르세요</p>
   <div id="cards" class="cards"></div>
 </div>
+<div id="legendPick" class="overlay" hidden>
+  <h1>전설 탄생!</h1>
+  <p>전설의 기능을 고르세요 (전설은 하나뿐이라 무작위 대신 직접 고름)</p>
+  <div id="legendCards" class="cards"></div>
+</div>
 <div id="shop" class="overlay" hidden>
   <h1>전설 상점</h1>
   <p id="shopNow"></p>
@@ -633,8 +638,8 @@ function mergeResult(a, b) {   // ceil(평균) + (+1 또는 +2), 최대 순위�
   return Math.min(CONFIG.maxGrade, Math.ceil((a + b) / 2) + (two ? 2 : 1));
 }
 
-function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15) {
-  const types = CONFIG.grades[grade - 1].units, t = types[Math.floor(rand(types.length, 'unit'))];
+function makeUnit(grade, x = BX + rand(30) - 15, y = BY + rand(30) - 15, group = null) {   // group: 기능을 정해서 만들 때(전설 고르기)
+  const types = CONFIG.grades[grade - 1].units, roll = types[Math.floor(rand(types.length, 'unit'))], t = group ? types.find(u => u.group === group) : roll;   // 정해도 운은 굴려서 같은 시드의 다음 운이 안 밀림
   const [hp, atk, aps, range, speed] = CONFIG.stats[grade - 1], r = CONFIG.roles[t.role];
   const unit = { id: nextId++, grade, name: t.name, role: t.role, group: t.group, maxHp: hp * r.hp, hp: hp * r.hp,
            atk: atk * r.atk * (CONFIG.groups[t.group].atk || 1), aps, range: range * r.range, speed, x, y, cd: 0,
@@ -787,6 +792,26 @@ function doMerge(a, b, isAuto) {
   log.prepend(li);
   while (log.children.length > 100) log.lastChild.remove();
   renderList();
+  if (g === LEGEND) chooseLegend(res);
+}
+// 전설은 기능을 직접 고름(재현 결정, 2026-11-29): 하나뿐인 전설이 무작위로 전사가 되면 보스 초당 피해가 저격의 74%(공업 차이까지 붙으면 절반쯤)라 판에서 가장 큰 운이 불쾌한 통보가 됐음.
+// 기능 이어받기를 기각한 이유('한 기능만 키우고 나머지 해고')는 전설이 하나뿐이라 해당 없음
+function setLegendGroup(u, group) {
+  const i = units.indexOf(u); if (i < 0) return;
+  const n = makeUnit(LEGEND, u.x, u.y, group); n.id = u.id; n.cost = u.cost; units[i] = n;
+  renderList();
+}
+function chooseLegend(u) {
+  state = 'legend';   // 일시정지
+  const box = $('legendCards'); box.innerHTML = '';
+  const note = { warrior: '근거리 · 체력 ×1.4 · 보스에게 받는 피해 ×0.7 · 보스가 먼저 침 (버티기)', splash: '원거리 · 공격 ×0.8 · 주변 적에게 피해 (무리)', sniper: '원거리 · 보스에게 ×1.5 (보스 딜)' };
+  for (const [g, info] of Object.entries(CONFIG.groups)) {
+    const t = CONFIG.grades[LEGEND - 1].units.find(x => x.group === g), b = document.createElement('button');
+    b.innerHTML = `<b style="color:${info.color}">${info.icon} ${info.label} · ${t.name}</b><small>${note[g] || ''}</small>`;
+    b.onclick = () => { setLegendGroup(u, g); $('legendPick').hidden = true; state = 'play'; toast(`전설 ${t.name}(${info.label})`); };
+    box.appendChild(b);
+  }
+  $('legendPick').hidden = false;
 }
 
 // 합성 미리보기: 2마리 선택 시 가능한 결과와 확률
@@ -1913,7 +1938,7 @@ $('restart').onclick = () => location.reload();
 // 판 도중 재시작: 3초 안에 한 번 더 눌러야 실행(실수 방지). 끝내지 않고 나간 판과 같이 패배로 기록 → 연승을 지우는 꼼수가 안 됨
 let quitArmed = null;
 $('quit').onclick = () => {
-  if (state !== 'play' && state !== 'pick') return location.reload();
+  if (state !== 'play' && state !== 'pick' && state !== 'legend') return location.reload();
   if (!quitArmed) {
     $('quit').textContent = '정말? (패배 처리)';
     quitArmed = setTimeout(() => { quitArmed = null; $('quit').textContent = '재시작'; }, 3000);
