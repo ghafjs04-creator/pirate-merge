@@ -391,8 +391,28 @@ applyStatGrowth();
     font-weight: 750; border-radius: 8px;
   }
   .simple button:focus-visible, .simple input:focus-visible { outline: 2px solid #f6e3ba; outline-offset: 3px; }
+  /* 넓은 PC 화면(재현 요청 '가시성', 2026-11-30): 왼쪽 업그레이드·이번 판 / 가운데 전장 / 오른쪽 부대원 3단, 전장이 화면 높이 안에 들어오게.
+     예전엔 폭 1180px 2단이라 1600×900에서도 전장 아래가 잘리고 업그레이드·이번 판 정보는 스크롤해야 보였음. 화면 영역이라 정원이 바꿔도 됨 */
+  @media (min-width: 1100px) {
+    .simple main {
+      max-width: 1840px;
+      grid-template-columns: clamp(230px, 17vw, 290px) minmax(0, 1fr) clamp(230px, 17vw, 300px);
+      grid-template-areas: "head head head" "up field roster" "run field roster" "units units log";
+      grid-template-rows: auto auto 1fr auto;
+    }
+    .simple #fieldBox { justify-self: center; width: 100%; max-width: calc((100svh - var(--headH, 190px) - 64px) * 840 / 540); }   /* --headH: 위쪽 칸 실제 높이(JS) */
+    .simple header { padding: 8px 10px; }
+    .simple .grp .gl { width: auto; margin-inline-end: 2px; }   /* 묶음 이름을 줄 맨 앞에 붙여 위쪽 칸 높이를 줄임 */
+    .simple .ctl > .grp:nth-child(2) { order: 2; }   /* 짧은 '기타' 묶음을 '부대 만들기' 옆으로 올려 두 줄로 */
+    .simple .grp { padding: 6px 8px; }
+    .simple header button { min-height: 34px; }
+    #rosterList { max-height: calc(100svh - 250px); }
+    .simple #runBox { overflow-y: auto; max-height: calc(100svh - 420px); font-size: 13px; }
+    .simple #upBox { font-size: 14px; }
+  }
   @media (max-width: 760px) {
     .simple main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "field" "roster" "run" "up" "units" "log"; }
+    #stageInfo { font-size: 12px; padding: 4px 7px; } #stageInfo .t { font-size: 13px; } #stageInfo small { display: none; }   /* 좁은 화면: 이름만 (효과는 이번 판 정보에) */
     #rosterList { max-height: 180px; }
   }
 </style>
@@ -1029,6 +1049,9 @@ function traitLine(i, t, sts) {   // "1번 웨이브 [떼] · 보스 [강철]" (
   const S = i < FINAL ? sts[i] : null, wave = S && S.name !== '없음' ? `웨이브 <b>[${S.name}]</b> <small>${S.desc}</small> · ` : '';
   return `${i === FINAL ? '최종' : `${i + 1}번`} ${wave}보스 <b>[${t.name}]</b> <small>${t.desc}</small>`;
 }
+// 넓은 화면에서 전장이 화면 높이 안에 들어오게 위쪽 칸 높이를 CSS 변수로 (버튼 줄 수가 화면 폭에 따라 바뀜)
+{ const head = document.querySelector('#game header'); if (head && window.ResizeObserver)
+    new ResizeObserver(() => document.documentElement.style.setProperty('--headH', head.offsetHeight + 'px')).observe(head); }
 function renderStageInfo() {   // 전장 왼쪽 위: "2번 지점 · 웨이브 [요새] … · 보스 [소환사] …"
   const box = $('stageInfo'); if (!box || DEV_UI || !run) return;
   const i = Math.min(stage, FINAL), S = i < FINAL ? run.stageTraits[i] : null, B = run.traits[i];
