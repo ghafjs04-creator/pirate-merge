@@ -94,7 +94,7 @@ const CONFIG = {
     fieldCap: 90,         // 필드에 동시에 살아 있는 일반 적 최대 수 (소환 포함). 넘으면 스폰·소환을 건너뜀
     advancePay: 1,        // 조기 진격: 건물을 부술 때 남은 적(안 나온 적 + 살아 있는 일반 적)의 처치 보상을 그 지점 최대 전선 배율 × 이 값으로 바로 지급. 보스를 잡을 힘이면 최대 전선도 지킬 힘이라 '기다렸으면 벌었을 돈'과 같게 → 돈 때문에 보스를 미루는 대기가 사라짐(사용자 결정)
     ranged: { share: 1 / 3, range: 70, hp: 0.7, atk: 1 },   // 원거리 적: 일반 적의 1/3(모든 지점 같은 비율, 정해진 순서로 고르게, 운 아님), 사거리 70(우리 원거리 90~보다 짧음), 체력 ×0.7, 보상 같음. 근접만이면 원거리 유닛에 닿기 전에 죽어 웨이브가 쉬웠고 농성이 너무 안전했음(플레이 피드백). 보스 영역 안에선 쏘지 않고 걸어 나옴
-    locReward: { near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례)
+    locReward: { on: false, near: 0.5, far: 2 },   // 처치 위치 보상 배율: 기지 앞 near → 활성 지점 앞 far (거리 비례). on: false = 어디서 잡든 1배(재현 결정, 2026-11-30: 자동 회복이 없어져 본진이 더 안전하지 않으니 멀리서 잡을 보상의 이유가 사라짐)
   },
   // 스폰 지점 5개 (순서대로 활성화). 보스: 체력, 공격력, 처치 보상
   // rewardMul: 일반 적 처치 보상 배율 (없으면 enemyMul). 1~3번은 적만 세게 하고 보상은 예전대로 둬서 초반 지출 고민을 늘림. 3~5번은 인구 고정(확장 지출 약 4,800이 사라짐) 뒤 ×0.8
@@ -129,7 +129,10 @@ const CONFIG = {
   // 이자(재현 결정, 2026-11-29): 지점을 넘길 때(건물 파괴) 가진 미네랄 × rate, 상한은 그 지점 보스 보상(60/150/400/1000/2500). 조기 진격 지급 전 보유액에 붙음.
   // 돈을 잘 관리하는(보스·건물을 최소 지출로 처리하는) 실력에 보상. 시간에 붙이면 '기다리면 돈이 쌓이는' 구조라 지점을 넘기는 순간에만
   interest: { rate: 0.2 },
-  potion: { perReward: 8, cooldown: 20 },  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 16/32/38/96/224, 지점 수입의 약 2~4%). 15(수입의 6~8%, 7단계 15~20%)도 손이 안 갔음(플레이 피드백). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
+  // 포션(재현 결정, 2026-11-30, 디펜스 바탕 개편): 자동 회복을 모두 없애고 회복은 포션(돈)으로만. 유닛마다 따로, 가격 = 그 유닛에 들어간 미네랄 × 잃은 체력 비율 × rate.
+  // 자동 회복: 정한 등급 이상 유닛이 체력 autoBelow 아래로 떨어지면 같은 가격에 자동으로 포션(타이밍은 실력 요소로 두지 않음, 수동과 가격 같음). 재사용 대기 없음(돈이 한계)
+  // 예전: 전체 회복 포션, 가격 = 8 × 지점 보상 배율, 재사용 대기 20초 + 본진·계단식 자동 회복
+  potion: { rate: 0.1, autoBelow: 0.35 },   // rate 봇 0단계 30판: 0.05 → 22/30, 0.1 → 18/30(개편 전 난이도와 같음), 0.2 → 11/30. 포션 지출은 수입의 1~4%로 작지만 돈이 필요한 순간에 걸려 난이도에 크게 작용  // 전체 회복 포션: 가격 = perReward × 지금 지점 보상 배율(1~5번 16/32/38/96/224, 지점 수입의 약 2~4%). 15(수입의 6~8%, 7단계 15~20%)도 손이 안 갔음(플레이 피드백). 쓸 때마다 오르던 ×1.3은 뺌(판 수입이 정해져 있고 재사용 대기·격앙이 연속 사용을 막아서, 오름은 '아껴 두기'만 만들었음). 재사용 대기 20초
 
   // ===== 로그라이크 =====
   // apply(g)에서 쓸 수 있는 것: g.cfg(이 설정 객체), g.base(기지), g.mineral(n), g.up(기능, 'atk', n) 또는 g.up('all', 'def', n), g.unit(순위), g.enemies(살아 있는 적)
@@ -139,12 +142,12 @@ const CONFIG = {
   scoreBase: 100,
   // 전투 제약은 한때 +10%까지 약하게 했다가(봇 기준 7단계를 맞추려고) 사람에겐 7단계도 너무 쉬워서(플레이 피드백) 원래 세기로 되돌림. 절대 난이도는 사람 플레이로 맞춤
   constraints: [
-    { name: '비싼 포션',   desc: '포션 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.potion.perReward *= 1.5; } },
+    { name: '비싼 포션',   desc: '포션 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.potion.rate *= 1.5; } },
     { name: '비싼 훈련',   desc: '업그레이드 가격 ×1.5', mult: 0.15, apply: g => { g.cfg.upgrades.baseCost *= 1.5; } },   // 좁은 땅(인구 -5) 대체: 인구를 늘리고 줄이는 효과는 모두 뺌(사용자 결정)
     { name: '사나운 적',   desc: '적·보스 공격력 +40%', mult: 0.2, apply: g => {
         g.cfg.enemy.atk *= 1.4; g.cfg.stages.forEach(s => { s.boss.atk *= 1.4; }); g.cfg.finalBoss.atk *= 1.4; } },
     { name: '가난',       desc: '처치 보상 ×0.8', mult: 0.2, apply: g => { g.cfg.enemy.reward *= 0.8; } },
-    { name: '좁은 본진',   desc: '본진 회복 구역 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
+    { name: '좁은 본진',   desc: '본진 구역(합성할 수 있는 곳) 반경 160 → 100', mult: 0.2, apply: g => { g.cfg.battle.regen.radius = 100; } },   // 회복을 없애면 고등급이 실수로 죽는 불쾌감이 커서, 안전 구역을 좁히는 쪽으로
     { name: '단단한 적',   desc: '적·보스·건물 체력 +50%', mult: 0.25, apply: g => {
         g.cfg.enemy.hp *= 1.5; g.cfg.stages.forEach(s => { s.boss.hp *= 1.5; s.buildingHp = Math.round(s.buildingHp * 1.5); }); g.cfg.finalBoss.hp *= 1.5; } },
     // 예전 '끝없는 증원'(시간 강화 가속)은 시간 강화를 없애며 교체. 적 수가 정해진 뒤로는 기다려도 보스가 쉬워지지 않아 보스 강화가 실제 관문이 됨
@@ -158,11 +161,10 @@ const CONFIG = {
     { name: '전군 정비',     desc: '방어 +1', apply: g => g.up('all', 'def') },
     { name: '군자금',        desc: '즉시 미네랄 +500', apply: g => g.mineral(500) },
     // 약초 재배: 예전 '응급 키트'(재사용 대기 ×0.5, 봇 기준 효과 0)를 합침
-    { name: '약초 재배',     desc: '포션 가격 ×0.5, 재사용 대기 ×0.5', apply: g => { g.cfg.potion.perReward *= 0.5; g.cfg.potion.cooldown *= 0.5; } },
+    { name: '약초 재배',     desc: '포션 가격 ×0.5', apply: g => { g.cfg.potion.rate *= 0.5; } },
     { name: '정예 징병',     desc: '시민 뽑기의 10%가 8급으로 (중복 가능)', apply: g => { g.cfg.citizenElite += 0.1; } },
     { name: '지원군',        desc: '5급 유닛 1마리 합류', apply: g => g.unit(5) },
-    { name: '야전 병원',     desc: '본진 회복량 ×2', apply: g => {
-        g.cfg.battle.regen.perSec *= 2; } },
+    // '야전 병원'(본진 회복량 ×2)은 자동 회복을 없애며 뺌
   ],
   // 특성 두 축(재현 결정, 회의 안건 4·5, 2026-11-29): 지점 특성 = 무엇을 업그레이드할까(광역/저격), 보스 특성 = 언제 합칠까(정예/인구). 모두 시드로 정해지고 시작 화면부터 공개
   // 지점 특성(1~5번 웨이브): count·pack = 적 총수·무리 배율(무리가 크면 나오는 간격도 그만큼 길어짐), hp·atk = 적 능력치 배율, reward = 처치 보상 배율(총수입이 그대로 되게), bossHp = 그 지점 보스 체력 배율
@@ -219,6 +221,7 @@ applyStatGrowth();
 <style>
   :root { --bg:#14161b; --panel:#1e2129; --text:#e8e8e8; --muted:#8a8f99; --accent:#4f8cff; --danger:#e5484d; color-scheme: dark; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }   /* 숨긴 칸은 CSS display가 있어도 숨김 (전선·출전·자동 빼기 등) */
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
   main { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; gap: 12px;
          grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
@@ -461,15 +464,16 @@ applyStatGrowth();
       </div>
       <div class="grp"><span class="gl">명령 (오른쪽일수록 위험하지만 보상이 큼)</span>
         <button id="attack" class="mode" aria-pressed="false" title="모두 적 지점으로 돌격해 건물과 보스를 쳐요">총공격</button>
-        <button id="hold" class="mode on" aria-pressed="true" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서는 회복되고 합성할 수 있어요">후퇴</button>
-        <button id="front0" class="mode front" data-lv="0" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <button id="front1" class="mode front" data-lv="1" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <button id="front2" class="mode front" data-lv="2" title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
-        <label title="전선에 나갈 최소 등급. '자동'은 적 한 방에 쉽게 죽는 낮은 등급을 기지에 남겨요">출전 <select id="sortie"></select></label>
-        <label title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
+        <button id="hold" class="mode on" aria-pressed="true" title="모두 본진으로 돌아와 기지를 지켜요. 본진에서 합성할 수 있어요">후퇴</button>
+        <button id="front0" class="mode front" data-lv="0" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front1" class="mode front" data-lv="1" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <button id="front2" class="mode front" data-lv="2" hidden title="기지와 적 지점 사이에 진을 쳐요. 멀수록 처치 보상이 크고 회복이 적어요">전선</button>
+        <label hidden title="전선에 나갈 최소 등급. '자동'은 적 한 방에 쉽게 죽는 낮은 등급을 기지에 남겨요">출전 <select id="sortie"></select></label>
+        <label hidden title="체력 40% 아래로 떨어진 유닛은 혼자 기지로 돌아가 회복하고 90%에서 복귀해요"><input type="checkbox" id="autoPull"> 자동 빼기</label>
       </div>
       <div class="grp"><span class="gl">기타</span>
-        <button id="potion" title="모든 유닛의 체력을 회복해요. 가격은 지금 지점의 처치 보상에 비례하고, 쓰면 잠깐 기다려야 해요">회복 포션</button>
+        <button id="potion" title="고른 유닛(없으면 다친 유닛 전부)을 다 회복해요. 가격은 유닛마다 들어간 미네랄 × 잃은 체력 비율의 일부라 고등급일수록 비싸요. 자동 회복은 없어요">회복</button>
+        <label title="이 등급 이상 유닛은 체력이 크게 떨어지면 같은 가격으로 자동 회복해요(미네랄이 있을 때)">자동 회복 <select id="autoPotion"></select></label>
         <button id="shopBtn" class="sub" title="전설 유닛 전용 강화">전설 상점</button>
         <button id="quit" class="sub" title="이번 판을 패배로 기록하고 처음으로. 3초 안에 두 번 눌러야 해요">재시작</button>
       </div>
@@ -601,7 +605,8 @@ let enemies = [];        // 일반 적 + 보스
 let selected = [];       // 선택한 유닛 id (최대 2)
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
 let frontLv = 0;   // 전선 모드 단계
-let autoPull = CONFIG.front.autoRetreat.on;   // 빈사 유닛 자동 빼기 토글
+let autoPull = false;   // 빈사 유닛 자동 빼기: 회복이 없어져 끔(재현 결정, 2026-11-30)
+let autoPotion = 0;   // 자동 회복(포션): 이 순위 이상 유닛 (0 = 끔)
 let sortie = 0, lastAutoSortie = 0, popWarned = false;   // 전선 출전 기준: 0이면 자동, 아니면 그 순위 이상만 출전 / 마지막으로 표시한 자동 기준
 let spawned = 0, clearedNoted = false;   // 이번 지점에서 나온 일반 적 수 / 소탕 알림을 했는지
 let nextId = 1, mode = 'hold', stage = 0, stageTime = 0, playTime = 0, spawnTimer = 0, kills = 0, flashes = [], state = 'play';
@@ -636,7 +641,7 @@ const G = {   // 시작 조건/카드의 apply(g)에 넘기는 도구
   up(group, kind, n = 1) { levels[group][kind] = Math.min(CONFIG.upgrades.maxLevel, levels[group][kind] + n); },
   unit(grade) { units.push(makeUnit(grade)); renderList(); },
 };
-let potionUses = 0, potionCd = 0, drag = null;
+let potionUses = 0, potionSpent = 0, potionCd = 0, drag = null;
 const squads = { 1: [], 2: [], 3: [] };   // 부대별 유닛 id
 
 const $ = id => document.getElementById(id);
@@ -672,7 +677,18 @@ function statHtml(u) {   // 기본 + 업그레이드 추가분. 방어는 받는
 }
 const upCost = lv => Math.round(CONFIG.upgrades.baseCost * CONFIG.upgrades.costGrowth ** lv);
 const upCostOf = (g, k) => upCost(levels[g][k]) * (k === 'def' ? CONFIG.upgrades.defCostMul : 1);
-const potionCost = () => Math.round(CONFIG.potion.perReward * curStage().rewardMul);   // 지점 수입에 맞춘 가격 (최종 보스 단계는 5번 기준)
+const healCost = u => u.cost * (1 - Math.max(0, u.hp) / u.maxHp) * CONFIG.potion.rate;   // 유닛별 포션 가격: 들어간 미네랄 × 잃은 체력 비율 × rate
+const potionTargets = () => { const sel = units.filter(u => selected.includes(u.id)); return (sel.length ? sel : units).filter(u => u.hp > 0 && u.hp < u.maxHp); };   // 고른 유닛, 없으면 다친 유닛 전부
+const potionCost = () => potionTargets().reduce((sum, u) => sum + healCost(u), 0);
+function healUnits(list) {   // 살 수 있는 만큼 회복 (비싼 유닛부터). 쓴 돈 합계를 돌려줌
+  let spent = 0;
+  for (const u of [...list].sort((a, b) => b.cost - a.cost)) {
+    const c = healCost(u); if (c <= 0 || mineral < c) continue;
+    mineral -= c; spent += c; u.hp = u.maxHp; u.warned = false;
+  }
+  if (spent > 0) { potionUses++; potionSpent += spent; }
+  return spent;
+}
 const popCap = () => CONFIG.supply.cap;   // 고정: 인구를 늘리거나 줄이는 카드·조건·제약도 없음
 const canSpawn = () => units.length < popCap() && state === 'play';
 
@@ -724,7 +740,8 @@ const sortieMin = () => sortie || autoSortie();
 const mergeUpTo = () => auto.upTo || sortieMin() - 1;   // 자동 합성 기준: 0(자동)이면 출전 기준 바로 아래까지
 const inGuard = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius);   // 보스가 지키는 영역 (이 안의 유닛을 보스가 침)
 const inBossZone = p => enemies.some(b => b.boss && !b.final && Math.hypot(p.x - b.hx, p.y - b.hy) < CONFIG.boss.guardRadius + CONFIG.front.chaseMargin);
-function regenAt(p) {   // 그 자리의 회복량(초당 최대체력 비율): 본진 구역이면 regen.perSec, 밖이면 보상 배율에 따른 계단
+function regenAt(p) {   // 자동 회복은 없앰(재현 결정, 2026-11-30): 회복은 포션으로만. 아래 계산은 dev 화면 표시용으로만 남김
+  if (!CONFIG.enemy.locReward.on) return 0;
   if (Math.hypot(p.x - BX, p.y - BY) < B.regen.radius) return B.regen.perSec;
   const m = locMul(p), t = B.fieldRegen.find(t => m < t.below);
   return t ? t.rate : 0;
@@ -734,7 +751,7 @@ function interestValue() {   // 지금 지점을 넘기면 받는 이자 (상한
   return { held, cap, pay: Math.min(cap, Math.floor(held * CONFIG.interest.rate)) };
 }
 function advanceValue() {   // 지금 건물을 부수면 받는 조기 진격 지급: 남은 일반 적(안 나온 + 살아 있는, 소환 졸개 제외) × 처치 보상 × 그 지점 최대 전선 배율
-  const mul = frontPoint(CONFIG.front.levels.length - 1).mul * CONFIG.enemy.advancePay, alive = enemies.filter(e => !e.boss && !e.summoned);
+  const mul = (CONFIG.enemy.locReward.on ? frontPoint(CONFIG.front.levels.length - 1).mul : 1) * CONFIG.enemy.advancePay, alive = enemies.filter(e => !e.boss && !e.summoned);
   const unspawned = Math.max(0, curStage().count - spawned), each = CONFIG.enemy.reward * (curStage().rewardMul ?? curStage().enemyMul);
   return { n: unspawned + alive.length, mul, pay: (unspawned * each + alive.reduce((s, e) => s + e.reward, 0)) * mul };
 }
@@ -762,8 +779,9 @@ function frontPoint(lv) {   // 기지→활성 지점 선 위에서 처치 보�
   const f = Math.min((F.levels[lv] - L.near) / (L.far - L.near), fMax);
   return { x: BX + (sx - BX) * f, y: BY + (sy - BY) * f, mul: L.near + (L.far - L.near) * f };
 }
-function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지 앞 near, 활성 지점 앞 far
+function locMul(e) {   // 기지에서 멀리서 잡을수록 보상 큼: 기지 앞 near, 활성 지점 앞 far (on: false면 어디서든 1배)
   const L = CONFIG.enemy.locReward, [sx, sy] = curStage().pos;
+  if (!L.on) return 1;
   const r = Math.min(1, Math.hypot(e.x - BX, e.y - BY) / Math.hypot(sx - BX, sy - BY));
   return L.near + (L.far - L.near) * r;
 }
@@ -1213,22 +1231,12 @@ function step(dt) {
     }
   }
 
-  const R = B.regen;   // 본진 회복 (기지가 살아 있을 때, 싸우는 중에도)
-  let dmgSum = 0, healCap = 0, hpSum = 0;
+  // 자동 회복 없음(본진·계단식 회복과 본진 열세 경고를 뺌, 재현 결정 2026-11-30). 회복은 포션으로만: 자동 회복 등급 이상이면 체력이 기준 아래일 때 자동으로 포션
   for (const u of units) {
-    const inZone = Math.hypot(u.x - BX, u.y - BY) < R.radius, rate = regenAt(u);
-    u.healing = rate > 0 && base.hp > 0 && u.hp > 0 && u.hp < u.maxHp;
-    if (u.healing) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * dt);
     if (u.grade === LEGEND && u.hp > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * legendVal('regen') * dt);   // 전설 상점: 지속 회복
-    if (inZone) { dmgSum += u.dmgIn || 0; healCap += base.hp > 0 ? u.maxHp * R.perSec * dt : 0; hpSum += u.maxHp; }
+    if (autoPotion && u.grade >= autoPotion && u.hp > 0 && u.hp < u.maxHp * CONFIG.potion.autoBelow) healUnits([u]);
     u.dmgIn = 0;
   }
-  // 본진 열세: 구역 안 피해가 회복보다 크면 원을 빨갛게, 로그로 알림 (죽기 전에 알아채게)
-  const Z = B.zoneWarn;
-  zoneTrend += ((hpSum ? (dmgSum - healCap) / dt / hpSum : -R.perSec) - zoneTrend) * Math.min(1, dt / Z.smooth);   // 받은 피해 - 회복 능력 (최대체력 합 대비 초당)
-  const losing = zoneTrend > Z.threshold;
-  if (losing && !zoneLosing && playTime - zoneWarnAt > Z.cooldown) { ui.toast('⚠️ 본진 열세: 기지 근처 피해가 회복보다 커요'); zoneWarnAt = playTime; }
-  zoneLosing = losing;
   const top = topGrade();
   for (const u of units) if (isVital(u, top)) {   // 주요 유닛 위험 알림
     const f = u.hp / u.maxHp;
@@ -1808,9 +1816,9 @@ function renderHud() {
     const it = stage < FINAL ? interestValue() : null;
     $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 건물 부수면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
-  const pc = potionCost();
-  $('potion').textContent = potionCd > 0 ? `회복 포션 (${Math.ceil(potionCd)}초)` : `회복 포션 (${pc})`;
-  $('potion').disabled = potionCd > 0 || mineral < pc || state !== 'play';
+  { const tg = potionTargets(), pc = tg.reduce((sum, u) => sum + healCost(u), 0), nSel = units.filter(u => selected.includes(u.id)).length;
+    $('potion').textContent = `${nSel ? '고른 유닛' : '다친 유닛'} 회복 (${Math.ceil(pc)})`;
+    $('potion').disabled = !tg.length || mineral < Math.min(...tg.map(healCost)) || state !== 'play'; }
   for (const b of $('ups').querySelectorAll('button')) {
     const lv = levels[b.dataset.g][b.dataset.k], max = lv >= CONFIG.upgrades.maxLevel;
     const c = upCostOf(b.dataset.g, b.dataset.k);
@@ -1907,11 +1915,10 @@ function toast(text) {
 
 
 $('potion').onclick = () => {
-  const c = potionCost();
-  if (potionCd > 0 || mineral < c || state !== 'play') return;
-  mineral -= c; potionUses++; potionCd = CONFIG.potion.cooldown;
-  for (const u of units) u.hp = u.maxHp;
-  toast('🧪 모든 유닛 체력 회복');
+  if (state !== 'play') return;
+  const list = potionTargets(), spent = healUnits(list);
+  toast(spent > 0 ? `🧪 ${list.filter(u => u.hp >= u.maxHp).length}마리 회복 (−${Math.ceil(spent)})` : '회복할 유닛이 없거나 미네랄이 모자라요');
+  renderList();
 };
 
 for (const [g, info] of Object.entries(CONFIG.groups)) {
@@ -2090,6 +2097,9 @@ document.querySelectorAll('button.front').forEach(b => { b.onclick = () => setMo
 $('sortie').add(new Option('자동', 0));
 for (let g = 1; g < LEGEND; g++) $('sortie').add(new Option(`${gradeName(g)} 이상`, g));
 $('sortie').onchange = e => { sortie = +e.target.value; };
+$('autoPotion').add(new Option('끔', 0));
+for (let g = 1; g <= LEGEND; g++) $('autoPotion').add(new Option(`${gradeName(g)} 이상`, g));
+$('autoPotion').onchange = e => { autoPotion = +e.target.value; };
 $('autoPull').checked = autoPull;
 $('autoPull').onchange = e => { autoPull = e.target.checked; };
 $('autoOn').checked = auto.on;

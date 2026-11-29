@@ -46,11 +46,13 @@ var FRONT2 = () => { const dr = stage >= FINAL || (spawned >= curStage().count &
 // 부대가 목표 전투력에 닿은 뒤부터만 쥔다(처음부터 쥐면 1번 지점에서 전부 짐: SAVE 0.5로 0/60)
 // 사용: post에 "SAVE = 0.5;"
 var SAVE = 0;
+// 자동 회복(포션) 등급: 이 순위 이상 유닛은 체력이 기준 아래면 자동으로 포션 (0 = 끔). 바꾸려면 post에 "autoPotion = 0;" (botStart가 먼저 AUTO_POTION을 넣음)
+var AUTO_POTION = 1;
 var reserve = () => stage < FINAL ? SAVE * curStage().boss.reward / CONFIG.interest.rate : 0;
 function botStart(seed, consAll) {
   $('seedIn').value = seed; $('seedIn').oninput();
   pre.level = consAll ? CONFIG.constraints.length : 0;
-  $('go').click(); auto.on = true; auto.upTo = 0;
+  $('go').click(); auto.on = true; auto.upTo = 0; autoPotion = AUTO_POTION;
 }
 function botRun(maxSecs) {
   const dt = 0.1; let acc = 0;
@@ -65,9 +67,10 @@ function botRun(maxSecs) {
     const rsv = maxP >= tgt ? reserve() : 0;   // 이길 힘이 되면 그때부터 이자용으로 쥠
     const drained = stage >= FINAL || (spawned >= curStage().count && !enemies.some(e => !e.boss && !e.summoned));   // 이 지점의 적을 다 잡음 (더 벌 수 없음)
     if (mode === 'attack') {
-      if (hpFrac < 0.55 && potionCd <= 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
+      if (hpFrac < 0.55 && potionCost() > 0 && mineral >= potionCost()) { $('potion').disabled = false; $('potion').click(); }
       else if (hpFrac < 0.35 || curP < 0.3 * tgt) HOLD();
-    } else if ((PREP || maxP >= tgt || (drained && mineral < 10 + rsv)) && hpFrac > (mode === 'front' ? 0.7 : 0.85)) {   // 더 벌 수 없으면 모자라도 도전
+    } else if (hpFrac <= 0.85 && potionCost() > 0 && mineral >= potionCost() && (PREP || maxP >= tgt || drained)) { $('potion').disabled = false; $('potion').click(); }   // 자동 회복이 없어서 공격 전에 포션으로 채움
+    else if ((PREP || maxP >= tgt || (drained && mineral < 10 + rsv)) && (hpFrac > (mode === 'front' ? 0.7 : 0.85) || (drained && mineral < potionCost()))) {   // 회복이 없으니 더 벌 수 없고 포션 살 돈도 없으면 다친 채로 도전   // 더 벌 수 없으면 모자라도 도전
       const pairs = [...Array(9).keys()].some(i => units.filter(u => u.grade === i + 1 && inBase(u)).length >= 2);
       if (pairs) PREP = true; else { PREP = false; setMode('attack'); }   // 보스 전에 본진에서 1급까지 합친 뒤 공격 (합치면 전투력 추정이 내려가도 그대로 공격)
     }
