@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전사 본체 재작업 검토</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#111a22;color:#f2e7d4;font:16px/1.65 system-ui,sans-serif}
+  main{max-width:1520px;margin:auto;padding:28px}h1{font-size:clamp(28px,4vw,42px);margin:.15em 0}h2{margin-top:38px}
+  p{max-width:72ch;color:#c5cece}a{color:#efd299;text-underline-offset:4px}nav{display:flex;gap:20px;flex-wrap:wrap;margin:20px 0}
+  img{display:block;width:100%;height:auto;border-radius:8px;background:#35424b}figure{margin:0}figcaption{padding:6px 0;color:#c5cece}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.status{color:#efcd8e}
+  @media(max-width:760px){main{padding:16px}.pair{grid-template-columns:1fr}}
+</style>
+<main>
+  <p class="status">비율과 실루엣 승인 대기</p>
+  <h1>전사 본체 재작업</h1>
+  <p>새 턴어라운드의 중립 자세에 맞춰 넓은 어깨, 굵은 팔, 짧은 하체와 측면 두께를 검토합니다.</p>
+  <nav><a href="#compare">원화 비교</a><a href="#geometry">조형 검수</a><a href="#arena">게임 시야</a>
+    <a href="../../../assets/characters/warrior/source/warrior_body_review.blend">Blender 원본</a>
+    <a href="warrior-body-review.glb">정적 GLB</a><a href="../../warrior-body-review.md">수치와 검수 보고서</a></nav>
+  <a href="turnaround-eight.png"><img src="turnaround-eight.png" alt="중립 자세의 전사 본체 8방향 Blender 렌더"></a>
+  <h2 id="compare">원화와 같은 높이의 정사영 비교</h2>
+  <p>실루엣의 주황색은 원화에만 있는 영역이고 청록색은 모델에만 있는 영역입니다. 마지막 열에는 같은 바닥선에서 겹친 모습과 정면 기준점을 표시했습니다.</p>
+  <a href="reference-comparison.png"><img src="reference-comparison.png" loading="lazy" alt="정면과 양측면 및 후면의 원화와 렌더, 실루엣 및 반투명 비교"></a>
+  <h2 id="geometry">조형과 실제 면 경계</h2>
+  <a href="clay-wire.png"><img src="clay-wire.png" loading="lazy" alt="정면과 사선의 단색 클레이 및 와이어프레임"></a>
+  <p><a href="details.png">얼굴·털가죽·손·의상·부츠 확대</a> · <a href="iteration.png">첫 렌더와 수정안 비교</a></p>
+  <h2 id="arena">실제 게임 카메라</h2>
+  <p>9급 40명과 적 90명, 보스를 기본 배율에서 그렸습니다. 현재 게임 렌더러에서 본체만 잠시 표시한 정적 검토용 장면입니다.</p>
+  <div class="pair">
+    <figure><a href="game-stage-1-count-40-zoom-1-field.png"><img src="game-stage-1-count-40-zoom-1-field.png" loading="lazy" alt="첫 지점에서 기본 배율로 배치한 전사 본체 40명"></a><figcaption>첫 지점 · 기본 배율</figcaption></figure>
+    <figure><a href="game-stage-6-count-40-zoom-1-field.png"><img src="game-stage-6-count-40-zoom-1-field.png" loading="lazy" alt="최종 지점에서 기본 배율로 배치한 전사 본체 40명"></a><figcaption>최종 지점 · 기본 배율</figcaption></figure>
+  </div>
+  <p><a href="game-stage-1-count-1-zoom-1-field.png">첫 지점 1명</a> · <a href="game-stage-1-count-40-zoom-2.4-field.png">첫 지점 40명 · 2.4배 확대</a></p>
+</main>
+</html>
