@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전사 외형 검토 · 본체와 무장 자세</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#18232d;color:#f5eadb;font:16px/1.6 system-ui,sans-serif}
+main{max-width:1520px;margin:auto;padding:24px clamp(14px,4vw,60px) 48px}h1{font-size:clamp(26px,4vw,44px);margin:0}h2{margin:38px 0 10px}
+nav,.links{display:flex;gap:10px 24px;flex-wrap:wrap}a{color:#f3d69d;text-underline-offset:4px}
+img{display:block;width:100%;height:auto;background:#34404b}figure{margin:0}figcaption,p{color:#d0d7d7}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figcaption{margin-top:5px}
+@media(max-width:720px){.pair{grid-template-columns:1fr}}
+</style>
+<main>
+<h1>전사 본체와 무장 자세</h1>
+<p>검과 방패를 든 모습과 중립 자세를 각각 원화와 같은 높이로 맞췄습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.</p>
+<nav><a href="#armed">무장 자세</a><a href="#neutral">본체 수정 전후</a><a href="#game">게임 시점</a><a href="../../warrior-refinement.md">검수 기록</a></nav>
+<section id="armed">
+<h2>검과 방패를 든 자세</h2>
+<a href="armed/turnaround-review.png"><img src="armed/turnaround-review.png" alt="위에는 무장 원화, 아래에는 같은 정면·좌측면·후면·우측면의 Blender 렌더"></a>
+<p class="links"><a href="armed/turnaround-eight.png">8방향</a><a href="armed/reference-comparison.png">실루엣과 오버레이</a><a href="armed/hand.png">검을 쥔 손 확대</a><a href="armed/clay-wire.png">클레이와 와이어</a>
+<a href="../../../assets/characters/warrior/source/warrior_armed_refined.blend">무장 Blender 원본</a><a href="armed/warrior-armed.glb">무장 GLB</a></p>
+</section>
+<section id="neutral">
+<h2>본체 수정 전후</h2>
+<a href="neutral/iteration.png"><img loading="lazy" src="neutral/iteration.png" alt="이전 본체와 수정한 본체의 정면 및 측면 비교"></a>
+<div class="pair">
+<figure><a href="neutral/head.png"><img loading="lazy" src="neutral/head.png" alt="각진 코와 턱수염, 한쪽 땋은 머리"></a><figcaption>얼굴과 땋은 머리</figcaption></figure>
+<figure><a href="neutral/fur.png"><img loading="lazy" src="neutral/fur.png" alt="등 중앙과 양어깨로 겹쳐 내려가는 털가죽"></a><figcaption>등에서 어깨로 이어지는 털가죽</figcaption></figure>
+</div>
+<p class="links"><a href="neutral/turnaround-review.png">중립 원화와 비교</a><a href="neutral/turnaround-eight.png">8방향</a><a href="neutral/details.png">부위별 확대</a>
+<a href="neutral/reference-comparison.png">실루엣과 오버레이</a><a href="neutral/clay-wire.png">클레이와 와이어</a>
+<a href="../../../assets/characters/warrior/source/warrior_neutral_refined.blend">본체 Blender 원본</a><a href="neutral/warrior-neutral.glb">본체 GLB</a></p>
+</section>
+<section id="game">
+<h2>무장 전사 40명 · 실제 게임 카메라</h2>
+<div class="pair">
+<figure><a href="armed/game-stage-1-count-40-zoom-1-field.png"><img loading="lazy" src="armed/game-stage-1-count-40-zoom-1-field.png" alt="첫 지점 기본 배율의 무장 전사 40명"></a><figcaption>첫 지점 · 기본 배율</figcaption></figure>
+<figure><a href="armed/game-stage-1-count-40-zoom-2.4-field.png"><img loading="lazy" src="armed/game-stage-1-count-40-zoom-2.4-field.png" alt="첫 지점 2.4배 시야의 무장 전사"></a><figcaption>첫 지점 · 2.4배 확대</figcaption></figure>
+</div>
+<p class="links"><a href="armed/game-stage-6-count-40-zoom-1-field.png">최종 지점 40명</a><a href="armed/game-stage-1-count-1-zoom-1-field.png">첫 지점 1명</a><a href="neutral/game-stage-1-count-40-zoom-1-field.png">같은 조건의 중립 본체</a></p>
+</section>
+</main>
+</html>

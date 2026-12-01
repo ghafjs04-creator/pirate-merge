@@ -5,10 +5,12 @@ import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
-const bodyReview=process.argv.includes('--body');
+const variant=process.argv.includes('--armed')?'armed':process.argv.includes('--neutral')?'neutral':null;
+const bodyReview=Boolean(variant)||process.argv.includes('--body');
 const root=resolve(import.meta.dirname,'../..');
-const out=join(root,'docs/character-previews',bodyReview?'warrior-body':'warrior-blockout');
-const encoded=(await readFile(join(out,bodyReview?'warrior-body-review.glb':'warrior_blockout.glb'))).toString('base64');
+const out=join(root,'docs/character-previews',...(variant?['warrior-refinement',variant]:[bodyReview?'warrior-body':'warrior-blockout']));
+const modelFile=variant?`warrior-${variant}.glb`:bodyReview?'warrior-body-review.glb':'warrior_blockout.glb';
+const encoded=(await readFile(join(out,modelFile))).toString('base64');
 const profile=await mkdtemp(join(tmpdir(),'warrior-blockout-'));
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
 let ws;
@@ -29,7 +31,8 @@ try{
   await send('Page.navigate',{url:pathToFileURL(join(root,'index.html')).href+'?artTest=1'});
   for(let i=0;i<100;i++){if(await run('document.readyState==="complete"'))break;await sleep(50);}
   await run('CharacterGLB.warrior='+JSON.stringify(encoded)+';characterRenderer=new CharacterRenderer();');
-  const result={status:bodyReview?'승인 전 정적 본체':'승인 전 정적 블록아웃',productionFilesChanged:false,cases:[],errors};
+  const result={status:variant==='armed'?'승인 전 정적 무장 자세':bodyReview?'승인 전 정적 본체':'승인 전 정적 블록아웃',productionFilesChanged:false,cases:[],errors};
+  if(variant && await run('characterRenderer.models.warrior.scene.doc.extras.variant')!==variant)throw Error('검토 모델 불일치');
   const cases=bodyReview?[[0,1,1],[0,40,1],[5,40,1],[0,40,2.4]]:[[0,1,1],[0,10,1],[0,40,1],[5,40,1],[0,40,2.4]];
   for(const [stage,count,zoom] of cases){
     await run(`buildArtLab({count:${count},role:'warrior',grades:'1',enemies:90,stage:${stage},zoom:${zoom}});draw();renderHud();`);
@@ -50,7 +53,7 @@ try{
   if(errors.length)throw Error(errors.join('\n'));
   if(bodyReview){
     const {composeBodyReview}=await import('./warrior_body_sheets.mjs');
-    await composeBodyReview({root,out,run});
+    await composeBodyReview({root,out,run,variant});
     console.log(JSON.stringify(result));
   }else{
   // 시트는 위에서 생성한 Blender 렌더를 배치한다. 그림의 형태나 재질은 바꾸지 않는다.

@@ -6,7 +6,7 @@
 
 ## 3D 캐릭터 V2 (2026-11-29 사용자 요청)
 
-- 2026-12-02 전사 본체 재작업은 새 4방향 `references/characters/warrior_turnaround.png`를 우선 기준으로 한다. 이전 블록아웃을 별도로 보존하고 비율·실루엣은 승인 대기 상태로 유지한다. 같은 중립 자세의 원화 비교, 8방향, 클레이, 와이어, 실제 게임 축소 검수 자료는 `docs/warrior-body-review.md`에 모은다. 최종 외형 승인 후 리깅·애니메이션·무기·방패·게임 적용을 진행한다.
+- 전사 본체의 중립 자세는 4방향 `references/characters/warrior_turnaround.png`를 기준으로 한다. 2026-12-02 후속 피드백에 따라 검·방패를 쥔 정적 외형도 `references/characters/warrior_armed_turnaround.png`를 기준으로 함께 제작한다. 두 시안의 검토 자료는 `docs/warrior-refinement.md`에 모은다. 이전 본체와 블록아웃을 보존한다. 최종 외형 승인 후 리깅·애니메이션·게임 적용을 진행한다.
 
 - 2026-12-02 추가 결정: 새 Blender 작업은 블록아웃 렌더를 먼저 제출하고 사용자의 명시적 승인 후 세부 모델링을 진행한다. 블록아웃에는 정·측·후면·사선, 실제 와이어프레임과 기존 게임 시점 축소 화면을 포함한다. 기본 A포즈 골격·손/팔 길이·어깨 폭·머리 비율·장비 소켓을 파생형의 공통 기준으로 관리한다. 승인 전 블록아웃은 `source/warrior_blockout.blend`와 `docs/character-previews/warrior-blockout/`에 격리하며 현재 게임 모델을 교체하지 않는다. 상태·한계·승인 항목은 `docs/warrior-blockout.md`에 기록한다.
 
