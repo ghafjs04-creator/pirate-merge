@@ -39,7 +39,11 @@
     void main() { gl_FragColor = vec4(shaded,1.0); }`;
 
 
+  const attributeSizes=[3,3,3,4,4,2], attributeOffsets=[0,3,6,9,13,17];
+
   class CharacterRenderer {
+    static elevation=.51;
+    static groundDepth=Math.sin(CharacterRenderer.elevation);
     constructor(canvas = document.createElement('canvas'), roles = ['warrior','sniper','mage','warriorV1']) {
       this.canvas = canvas;
       const gl = canvas.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true});
@@ -58,6 +62,7 @@
       if (!gl.getProgramParameter(this.program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(this.program));
       this.uniforms = Object.fromEntries(['rotation','elevation','scale','aspect','nodeMatrix','normalMatrix','linearColors','skinned','jointMatrices[0]'].map(key=>[key,gl.getUniformLocation(this.program,key)]));
       this.attributes = ['position','normal','color','joints','weights','surface'].map(key=>gl.getAttribLocation(this.program,key));
+      for(const attribute of this.attributes)gl.enableVertexAttribArray(attribute);
       this.models = {};
       for (const role of roles) {
         if(!window.CharacterGLB[role])continue;
@@ -71,6 +76,7 @@
       }
       this.cache = new Map();
       this.settings={poseFPS:30,directions:48,maxEntries:256,width:192,height:256};
+      this.pixelBytes=0;
       this.metrics={hits:0,misses:0,generatedMs:0,maxMissMs:0};
       gl.enable(gl.DEPTH_TEST);
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); this.lost=true; });
@@ -87,45 +93,61 @@
       gl.uniform1f(this.uniforms.scale,0.59*zoom*(model.scene.doc.extras?.renderScale??1));
       gl.uniform1f(this.uniforms.aspect,this.canvas.width/this.canvas.height*widthFactor);
       gl.uniform1f(this.uniforms.linearColors,model.scene.linearColors?1:0);
+      let lastPalette=null;
       for(const node of model.scene.sample(clip,time,blend)) {
         const mesh=model.meshes[node.mesh];
         gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
-        const sizes=[3,3,3,4,4,2],offsets=[0,3,6,9,13,17];
-        this.attributes.forEach((attribute,i)=>{
-          gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute,sizes[i],gl.FLOAT,false,76,offsets[i]*4);
-        });
+        for(let i=0;i<this.attributes.length;i++)
+          gl.vertexAttribPointer(this.attributes[i],attributeSizes[i],gl.FLOAT,false,76,attributeOffsets[i]*4);
         gl.uniform1f(this.uniforms.skinned,node.joints?1:0);
-        if(node.joints)gl.uniformMatrix4fv(this.uniforms['jointMatrices[0]'],false,node.joints);
+        if(node.joints && node.joints!==lastPalette){
+          gl.uniformMatrix4fv(this.uniforms['jointMatrices[0]'],false,node.joints);
+          lastPalette=node.joints;
+        }
         gl.uniformMatrix4fv(this.uniforms.nodeMatrix,false,node.matrix);
         gl.uniformMatrix3fv(this.uniforms.normalMatrix,false,node.normal);
         gl.drawArrays(gl.TRIANGLES,0,mesh.count);
       }
     }
     configure(options={}) {
-      Object.assign(this.settings,options);this.cache.clear();this.resetMetrics();
+      Object.assign(this.settings,options);this.clearSprites();this.resetMetrics();
     }
+    clearSprites(){this.cache.clear();this.pixelBytes=0;}
     resetMetrics(){this.metrics={hits:0,misses:0,generatedMs:0,maxMissMs:0};}
     stats(){const m=this.metrics;return {...m,hitRate:m.hits/(m.hits+m.misses||1),entries:this.cache.size,
-      pixelBytes:this.cache.size*this.settings.width*this.settings.height*4};}
-    sprite(role, angle=0, clip='Idle', time=0, blend=null) {
-      const {directions:steps,poseFPS,maxEntries,width,height}=this.settings;
+      pixelBytes:this.pixelBytes};}
+    sprite(role, angle=0, clip='Idle', time=0, blend=null, displayHeight=Infinity) {
+      const {directions:steps,poseFPS,maxEntries}=this.settings;
+      const divisor=displayHeight<=this.settings.height/2?2:1;
+      const width=Math.ceil(this.settings.width/divisor),height=Math.ceil(this.settings.height/divisor);
       const index=((Math.round(angle/(Math.PI*2)*steps)%steps)+steps)%steps;
       const animation=this.models[role].scene.animations.find(a=>a.name===clip);
       const frames=animation?Math.max(1,Math.ceil(animation.duration*poseFPS)):1;
       const frame=animation?Math.min(frames-1,Math.floor(Math.max(0,time)/animation.duration*frames)):0;
       if(blend)blend={clip:blend.clip,time:Math.round(blend.time*poseFPS)/poseFPS,amount:Math.round(blend.amount*6)/6};
       if(blend?.amount>=1)blend=null;
-      const key=role+':'+index+':'+clip+':'+frame+(blend?':'+blend.clip+':'+blend.time+':'+blend.amount:'');
+      const key=role+':'+divisor+':'+index+':'+clip+':'+frame+(blend?':'+blend.clip+':'+blend.time+':'+blend.amount:'');
       if (!this.cache.has(key)) {
         const started=performance.now();this.metrics.misses++;
         if(this.canvas.width!==width)this.canvas.width=width;
         if(this.canvas.height!==height)this.canvas.height=height;
-        const widthFactor=this.models[role].scene.doc.extras?.spriteWidthFactor??1;
-        this.render(role,index/steps*Math.PI*2,0.51,1,clip,animation?frame/frames*animation.duration:0,blend,widthFactor);
-        const image=document.createElement('canvas'); image.width=width; image.height=height;
-        image.getContext('2d').drawImage(this.canvas,0,0);
-        this.cache.set(key,image);
-        if(this.cache.size>maxEntries){const oldest=this.cache.keys().next().value;const evicted=this.cache.get(oldest);this.cache.delete(oldest);evicted.width=evicted.height=0;}
+        const extras=this.models[role].scene.doc.extras;
+        const heightFactor=extras?.spriteHeightFactor??1;
+        const aspectFactor=(extras?.spriteWidthFactor??1)/heightFactor;
+        this.render(role,index/steps*Math.PI*2,CharacterRenderer.elevation,1/heightFactor,clip,animation?frame/frames*animation.duration:0,blend,aspectFactor);
+        const budget=maxEntries*this.settings.width*this.settings.height*4,bytes=width*height*4;
+        let image;
+        while(this.cache.size && this.pixelBytes+bytes>budget){
+          const oldest=this.cache.keys().next().value, evicted=this.cache.get(oldest);this.cache.delete(oldest);
+          this.pixelBytes-=evicted.width*evicted.height*4;
+          if(!image && evicted.width===width && evicted.height===height)image=evicted;
+          else evicted.width=evicted.height=0;
+        }
+        if(!image){image=document.createElement('canvas');image.width=width;image.height=height;}
+        const paint=image.getContext('2d');
+        paint.globalCompositeOperation='copy';
+        paint.drawImage(this.canvas,0,0);
+        this.cache.set(key,image);this.pixelBytes+=bytes;
         const elapsed=performance.now()-started;this.metrics.generatedMs+=elapsed;this.metrics.maxMissMs=Math.max(this.metrics.maxMissMs,elapsed);
       }else this.metrics.hits++;
       const result=this.cache.get(key);
