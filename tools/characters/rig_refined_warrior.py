@@ -171,7 +171,7 @@ def make_actions(rig):
     scene.frame_set(0)
 
 
-def export_runtime(rig,groups):
+def export_runtime(rig,groups,filename='warrior_refined.glb',extras=None):
     # 검토 원본은 세부 부품을 보존하고, 같은 스킨을 쓰는 런타임 메시만 세 개로 묶는다.
     merged=[]
     for label,parts in groups.items():
@@ -184,25 +184,27 @@ def export_runtime(rig,groups):
         merged.append(obj)
     bpy.ops.object.select_all(action='DESELECT')
     for obj in [rig,*merged]:obj.select_set(True)
-    path=ASSETS/'warrior_refined.glb'
+    path=ASSETS/filename
     bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_format='GLB',
                               export_animation_mode='NLA_TRACKS',export_frame_range=False,export_extras=True)
     raw=path.read_bytes();size=struct.unpack_from('<I',raw,12)[0]
     doc=json.loads(raw[20:20+size])
     clips={a['name'] for a in doc.get('animations',[])}
     assert clips=={'Idle','Walk','Attack'},clips
-    assert len(doc['meshes'])==3 and len(doc['skins'])==1 and len(doc['skins'][0]['joints'])==20
+    assert len(doc['meshes'])==3 and len(doc['skins'])==1 and len(doc['skins'][0]['joints'])==len(rig.data.bones)<=24
     doc['extras']={'renderScale':.90,'spriteWidthFactor':1.65,'impactTime':0,'designReference':'references/characters/warrior_armed_turnaround.png'}
+    doc['extras'].update(extras or {})
     header=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
     tail=raw[20+size:]
     path.write_bytes(struct.pack('<IIIII',0x46546C67,2,20+len(header)+len(tail),len(header),0x4E4F534A)+header+tail)
 
 
-bpy.ops.wm.open_mainfile(filepath=str(ASSETS/'source/warrior_armed_refined.blend'),load_ui=False)
-bpy.context.preferences.filepaths.save_version=0
-rig,groups=bind_rig()
-make_actions(rig)
-bpy.context.scene['검수 상태']='플레이 테스트용 무장 전사'
-bpy.ops.wm.save_as_mainfile(filepath=str(ASSETS/'source/warrior_game.blend'))
-export_runtime(rig,groups)
+if __name__=='__main__':
+    bpy.ops.wm.open_mainfile(filepath=str(ASSETS/'source/warrior_armed_refined.blend'),load_ui=False)
+    bpy.context.preferences.filepaths.save_version=0
+    rig,groups=bind_rig()
+    make_actions(rig)
+    bpy.context.scene['검수 상태']='플레이 테스트용 무장 전사'
+    bpy.ops.wm.save_as_mainfile(filepath=str(ASSETS/'source/warrior_game.blend'))
+    export_runtime(rig,groups)

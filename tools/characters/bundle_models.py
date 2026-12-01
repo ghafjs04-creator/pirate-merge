@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / 'assets/characters'
-MODELS = {'warrior': 'warrior/warrior_refined.glb', 'warriorV1': 'warrior/warrior_animated.glb', 'sniper': 'sniper/sniper.glb', 'mage': 'mage/mage.glb'}
+MODELS = {'warrior': 'warrior/warrior_motion.glb', 'warriorV1': 'warrior/warrior_animated.glb', 'sniper': 'sniper/sniper.glb', 'mage': 'mage/mage.glb'}
 
 
 def bundle():
