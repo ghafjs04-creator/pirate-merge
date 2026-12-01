@@ -6,6 +6,8 @@
 
 ## 3D 캐릭터 V2 (2026-11-29 사용자 요청)
 
+- 2026-12-02 추가 결정: 새 Blender 작업은 블록아웃 렌더를 먼저 제출하고 사용자의 명시적 승인 후 세부 모델링을 진행한다. 블록아웃에는 정·측·후면·사선, 실제 와이어프레임과 기존 게임 시점 축소 화면을 포함한다. 기본 A포즈 골격·손/팔 길이·어깨 폭·머리 비율·장비 소켓을 파생형의 공통 기준으로 관리한다. 승인 전 블록아웃은 `source/warrior_blockout.blend`와 `docs/character-previews/warrior-blockout/`에 격리하며 현재 게임 모델을 교체하지 않는다. 상태·한계·승인 항목은 `docs/warrior-blockout.md`에 기록한다.
+
 - 사용자가 재확인한 `references/characters/character_concept_reference.png`를 전사 V2의 최우선 디자인 기준으로 사용한다. 금발 묶은 머리·땋은 머리·각진 수염·넓은 어깨·두꺼운 상체·아이보리 털·적갈색 가죽·교차 스트랩·금속 버클·겹 허리 보호구·대검·금색 문양의 붉은 방패를 유지한다. 최소한의 얼굴 묘사와 면별 법선을 사용한다. 신체 비율은 레퍼런스를 우선하며 5.5~6등신을 일괄 적용하지 않는다.
 - 사용자의 후속 결정으로 판금 기사 스타일 변경은 취소했다. 이번 전사 V2에 적용하지 않는다. 기사 초안은 `warrior/drafts/knight_draft.glb`와 `tools/characters/build_knight_draft.py`에 미적용 자료로 보관한다. 고등급 기사 스타일은 이후 후보이며 이번에 등급별 외형을 구현하지 않는다.
 - 기존 업로드 `warrior/warrior_animated.glb`와 `warrior/prototype.glb`를 그대로 보존한다. 현재 전사는 `warrior/warrior_v2.glb`, 수정 가능한 제작 원본은 `tools/characters/build_warrior_v2.py`다. 저격수·광역은 기존 모델을 유지하고 V2 최종 디자인을 확정하지 않는다.

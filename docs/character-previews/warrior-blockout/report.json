@@ -1,0 +1,25 @@
+{
+  "stage": "블록아웃 승인 대기",
+  "approved": false,
+  "blender": "5.3.0",
+  "triangles": 1106,
+  "objects": 37,
+  "materials": 9,
+  "bones": 20,
+  "body_height": 2.15,
+  "head_height": 0.45,
+  "head_ratio_excluding_hair": 4.78,
+  "shoulder_fur_width": 1.44,
+  "leg_top": 0.9,
+  "sword_length": 1.85,
+  "shield_height": 1.08,
+  "textures": 0,
+  "rig": "같은 A포즈 골격을 복제한 검토 자세. 강체 본 연결이며 최종 스킨 아님",
+  "reference": "references/characters/warrior_blockout_reference.png",
+  "unverified": [
+    "최종 관절 변형",
+    "애니메이션",
+    "최종 토폴로지",
+    "측면·후면 원화 일치"
+  ]
+}
