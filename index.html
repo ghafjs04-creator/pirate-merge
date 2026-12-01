@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해적 키우기</title>
-<script src="assets/characters/models.js"></script>
+<script src="assets/characters/models.js?v=armed-warrior"></script>
 <script src="assets/characters/gltf.js"></script>
-<script src="assets/characters/renderer.js"></script>
+<script src="assets/characters/renderer.js?v=armed-warrior"></script>
 <script>
 const DEV_UI = new URL(document.baseURI).searchParams.get('dev') === '1';
 document.documentElement.classList.toggle('simple', !DEV_UI);
@@ -1267,10 +1267,11 @@ function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false) {
     motion.angle=(motion.angle??angle)+delta*(1-Math.exp(-CONFIG.characterArt.turnResponse*dt));angle=motion.angle;
   }
   const image = characterRenderer.sprite(role, angle, pose.clip, pose.time,pose.blend);
-  const height = radius * 4.9, width = height * 0.75;
+  const framing=characterRenderer.models[role].scene.doc.extras;
+  const height = radius * 4.9, width = height * 0.75 * (framing?.spriteWidthFactor??1);
   // 긴 장비를 포함하는 모델별 프레이밍에도 발바닥 원점을 지면에 맞춘다.
   const footY = y + radius * 0.72;
-  const modelScale=characterRenderer.models[role].scene.doc.extras?.renderScale??1;
+  const modelScale=framing?.renderScale??1;
   const footFraction=.5+Math.cos(.51)*1.32*.59*modelScale/2;
   paint.save();
   paint.shadowColor = CONFIG.grades[unit.grade - 1].color;

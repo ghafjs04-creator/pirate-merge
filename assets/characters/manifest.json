@@ -1,10 +1,10 @@
 {
   "warrior": {
-    "file": "warrior/warrior_v2.glb",
-    "triangles": 2863,
+    "file": "warrior/warrior_refined.glb",
+    "triangles": 8412,
     "meshes": 3,
-    "materials": 11,
-    "nodes": 23,
+    "materials": 24,
+    "nodes": 24,
     "animations": [
       "Idle",
       "Walk",
@@ -12,8 +12,8 @@
     ],
     "skins": 1,
     "joints": 20,
-    "sha256": "fbcfeee43e728d44615fad87ef20bb2df243eab04d463939e208d7f31557ab63",
-    "bytes": 463676
+    "sha256": "4dc66d413bc960b733ca668b8aceead8c38ca48660930a193552150c265d91dc",
+    "bytes": 880048
   },
   "warriorV1": {
     "file": "warrior/warrior_animated.glb",

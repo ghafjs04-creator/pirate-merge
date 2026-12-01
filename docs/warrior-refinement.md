@@ -1,5 +1,15 @@
 # 전사 본체 수정과 무장 자세 검토
 
+## 일반 게임 적용
+
+사용자의 후속 요청으로 검과 방패를 든 모습을 일반 게임 전사에 적용했다. Blender 편집 원본에서 본체·검·방패에 20관절 스킨을 연결했다. 플레이용 GLB는 재질 24개와 삼각형 8,412개를 유지하며 GPU에 그리는 메시는 3개로 묶었다. 대기는 2.8초, 보행은 0.6초 클립을 실제 이동 거리에 맞춰 재생한다. 공격은 기존 피해 발생 시점에 검을 내민 뒤 0.45초 동안 회수한다. [플레이용 Blender 원본](../assets/characters/warrior/source/warrior_game.blend) · [플레이용 GLB](../assets/characters/warrior/warrior_refined.glb)
+
+일반 시작 화면에서 시민 16명을 뽑았고 그중 전사 7명이 등장했다. 총공격과 후퇴를 눌러 실제 전투에서 대기·이동·공격 상태를 확인했다. 기존 캐시 크기에서 긴 검을 온전히 담기 위해 전사 스프라이트의 가로 시야와 화면 출력 폭에 같은 1.65배를 적용했다. 대기 1포즈, 이동 2포즈, 공격 2포즈를 각각 48방향으로 찍어 검사한 결과 좌우 경계에 잘린 픽셀은 없었다. 이번 검증은 데스크톱 Chrome의 첫 전투를 대상으로 했다. 모바일 성능과 최종 보스까지의 연속 플레이 결과는 미측정이다. [게임 시작](../index.html) · [동작 재생](../assets/characters/preview.html) · [검증 기록](character-previews/warrior-refinement/playable-check.json) · [전투 캡처](character-previews/warrior-refinement/playable-battle.png)
+
+재생성은 `python tools/characters/blender.py --script tools/characters/rig_refined_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 진행한다. 일반 게임 확인은 `node tools/characters/preview_blockout.mjs --play`로 실행한다.
+
+## 정적 외형 검토 이력
+
 중립 자세와 무장 자세는 같은 머리·몸통·의상·하체를 사용한다. 무장 시안에는 새 턴어라운드에 맞춰 굽힌 오른팔과 검을 쥔 손, 왼팔에 붙인 방패가 들어 있다. 첫 본체 검토본은 `2e28114`의 파일과 원래 경로에 보존했다. [최신 검토 화면](character-previews/warrior-refinement/review.html) · [중립 원화](../references/characters/warrior_turnaround.png) · [무장 원화](../references/characters/warrior_armed_turnaround.png)
 
 ## 본체에서 달라진 부분

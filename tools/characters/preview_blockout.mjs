@@ -6,11 +6,11 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 const variant=process.argv.includes('--armed')?'armed':process.argv.includes('--neutral')?'neutral':null;
+const play=process.argv.includes('--play');
 const bodyReview=Boolean(variant)||process.argv.includes('--body');
 const root=resolve(import.meta.dirname,'../..');
 const out=join(root,'docs/character-previews',...(variant?['warrior-refinement',variant]:[bodyReview?'warrior-body':'warrior-blockout']));
 const modelFile=variant?`warrior-${variant}.glb`:bodyReview?'warrior-body-review.glb':'warrior_blockout.glb';
-const encoded=(await readFile(join(out,modelFile))).toString('base64');
 const profile=await mkdtemp(join(tmpdir(),'warrior-blockout-'));
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
 let ws;
@@ -28,8 +28,18 @@ try{
   await send('Page.enable');await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.requestAnimationFrame=()=>0;'});
-  await send('Page.navigate',{url:pathToFileURL(join(root,'index.html')).href+'?artTest=1'});
-  for(let i=0;i<100;i++){if(await run('document.readyState==="complete"'))break;await sleep(50);}
+  const page=play ? (process.env.WARRIOR_TEST_URL||pathToFileURL(join(root,'index.html')).href) : pathToFileURL(join(root,'index.html')).href+'?artTest=1';
+  const open=async url=>{
+    await send('Page.navigate',{url});
+    for(let i=0;i<100;i++){if(await run('document.readyState==="complete" && location.href==='+JSON.stringify(url)))return;await sleep(50);}
+    throw Error('검증 화면을 불러오지 못했습니다. '+url);
+  };
+  await open(page);
+  if(play){
+    const {verifyPlayableWarrior}=await import('./verify_playable_warrior.mjs');
+    await verifyPlayableWarrior({root,run,errors,open,page});
+  }else{
+  const encoded=(await readFile(join(out,modelFile))).toString('base64');
   await run('CharacterGLB.warrior='+JSON.stringify(encoded)+';characterRenderer=new CharacterRenderer();');
   const result={status:variant==='armed'?'승인 전 정적 무장 자세':bodyReview?'승인 전 정적 본체':'승인 전 정적 블록아웃',productionFilesChanged:false,cases:[],errors};
   if(variant && await run('characterRenderer.models.warrior.scene.doc.extras.variant')!==variant)throw Error('검토 모델 불일치');
@@ -93,5 +103,6 @@ try{
     await writeFile(join(out,sheet.name),Buffer.from(data.split(',')[1],'base64'));
   }
   console.log(JSON.stringify(result));
+  }
   }
 }finally{ws?.close();chrome.kill();}

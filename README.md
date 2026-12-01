@@ -46,9 +46,9 @@
 ### 3D 캐릭터
 
 - `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. 전사 동작을 Idle, Walk, Attack 중에서 선택할 수 있어요. WebGL을 지원하는 브라우저가 필요해요.
-- 현재 전사는 `assets/characters/warrior/warrior_v2.glb`예요. 기존 업로드 원본 `warrior/warrior_animated.glb`와 이전 `warrior/prototype.glb`도 보존해요. 저격수와 광역은 직업별 폴더의 기존 GLB를 사용해요.
+- 일반 게임에는 검과 방패를 든 `assets/characters/warrior/warrior_refined.glb`가 등장해요. 시민 뽑기로 전사를 얻고 총공격을 누르면 새 동작을 볼 수 있어요. 직업은 무작위예요.
 - `index.html?artTest=1`에서 1/10/20/40명, 적 90명과 보스, 직업·등급·동작·지점·배율·캐시를 바꿔 볼 수 있어요. 이 화면은 렌더링 시험용으로 전투와 전적 저장을 진행하지 않아요.
-- `python tools/characters/build_warrior_v2.py` 후 `python tools/characters/bundle_models.py`로 V2를 재생성해요. `node tools/characters/verify_v2.mjs`는 Windows Chrome에서 회귀 검증과 스크린샷·성능 측정을 재현해요. 결과와 기술적 제한은 `docs/character-v2.md`에 있어요.
+- 플레이용 전사는 `python tools/characters/blender.py --script tools/characters/rig_refined_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 재생성해요. `node tools/characters/preview_blockout.mjs --play`로 Windows Chrome에서 실제 전투와 동작을 검증해요.
 - 원본 GLB를 교체한 뒤 `python tools/characters/bundle_models.py`를 실행하면 인게임용 `models.js`와 통계 `manifest.json`이 갱신돼요. `build_models.py`는 기존 절차적 시안을 생성하며 업로드된 전사 파일을 보존해요.
 - 레퍼런스 원본은 `references/characters/`, 검토 이미지와 적용 방식은 `docs/character-previews/`와 `docs/character-models.md`에 있어요.
 

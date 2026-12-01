@@ -76,7 +76,7 @@
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); this.lost=true; });
       canvas.addEventListener('webglcontextrestored', () => location.reload());
     }
-    render(role, yaw=0, elevation=0.51, zoom=1, clip='Idle', time=0, blend=null) {
+    render(role, yaw=0, elevation=0.51, zoom=1, clip='Idle', time=0, blend=null, widthFactor=1) {
       if (this.lost) return;
       const gl=this.gl, model=this.models[role];
       gl.viewport(0,0,this.canvas.width,this.canvas.height);
@@ -85,7 +85,7 @@
       gl.uniform2f(this.uniforms.rotation,Math.cos(yaw),Math.sin(yaw));
       gl.uniform1f(this.uniforms.elevation,elevation);
       gl.uniform1f(this.uniforms.scale,0.59*zoom*(model.scene.doc.extras?.renderScale??1));
-      gl.uniform1f(this.uniforms.aspect,this.canvas.width/this.canvas.height);
+      gl.uniform1f(this.uniforms.aspect,this.canvas.width/this.canvas.height*widthFactor);
       gl.uniform1f(this.uniforms.linearColors,model.scene.linearColors?1:0);
       for(const node of model.scene.sample(clip,time,blend)) {
         const mesh=model.meshes[node.mesh];
@@ -120,7 +120,8 @@
         const started=performance.now();this.metrics.misses++;
         if(this.canvas.width!==width)this.canvas.width=width;
         if(this.canvas.height!==height)this.canvas.height=height;
-        this.render(role,index/steps*Math.PI*2,0.51,1,clip,animation?frame/frames*animation.duration:0,blend);
+        const widthFactor=this.models[role].scene.doc.extras?.spriteWidthFactor??1;
+        this.render(role,index/steps*Math.PI*2,0.51,1,clip,animation?frame/frames*animation.duration:0,blend,widthFactor);
         const image=document.createElement('canvas'); image.width=width; image.height=height;
         image.getContext('2d').drawImage(this.canvas,0,0);
         this.cache.set(key,image);

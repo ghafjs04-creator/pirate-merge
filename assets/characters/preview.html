@@ -26,16 +26,15 @@
     <label>전사 동작 <select id="animation"><option>Idle</option><option>Walk</option><option>Attack</option></select></label>
   </div>
   <div class="models">
-    <figure><canvas id="warrior" width="480" height="600" aria-label="전사 V2 3D 모델"></canvas><figcaption>전사 V2 · 레퍼런스 기반<small id="warriorStats"></small></figcaption></figure>
+    <figure><canvas id="warrior" width="752" height="600" aria-label="플레이용 무장 전사 3D 모델"></canvas><figcaption>플레이용 전사 · 검과 방패<small id="warriorStats"></small></figcaption></figure>
     <figure><canvas id="warriorV1" width="480" height="600" aria-label="기존 전사 3D 모델"></canvas><figcaption>기존 전사 원본<small id="warriorV1Stats"></small></figcaption></figure>
     <figure><canvas id="sniper" width="480" height="600" aria-label="저격수 3D 모델"></canvas><figcaption>저격수 · 기존 시안 유지<small id="sniperStats"></small></figcaption></figure>
     <figure><canvas id="mage" width="480" height="600" aria-label="광역 3D 모델"></canvas><figcaption>광역 · 기존 시안 유지<small id="mageStats"></small></figcaption></figure>
   </div>
-  <p>전사 V2는 제공된 금발·털 어깨·가죽 갑옷·대검·붉은 방패 시안을 기준으로 제작했습니다. 등급별 외형은 이번에 변경하지 않습니다.</p>
-  <p><a href="../../index.html" style="color:#f3cd88">게임으로 이동</a> · <a href="../../index.html?artTest=1" style="color:#f3cd88">군집 테스트</a> · <a href="../../references/characters/character_concept_reference.png" style="color:#f3cd88">기존 디자인 시안</a></p>
-  <details><summary>디자인 시안 보기</summary><img class="reference" src="../../references/characters/character_concept_reference.png" alt="사용자가 제공한 전사, 저격수, 광역 디자인 시안"></details>
+  <p><a href="../../index.html" style="color:#f3cd88">게임으로 이동</a> · <a href="../../index.html?artTest=1" style="color:#f3cd88">군집 테스트</a> · <a href="../../docs/character-previews/warrior-refinement/review.html" style="color:#f3cd88">전사 원화와 모델 비교</a></p>
+  <details><summary>무장 전사 원화 보기</summary><img class="reference" src="../../references/characters/warrior_armed_turnaround.png" alt="검과 방패를 든 전사의 사방 턴어라운드"></details>
 </main>
-<script src="models.js"></script><script src="gltf.js"></script><script src="renderer.js"></script>
+<script src="models.js?v=armed-warrior"></script><script src="gltf.js"></script><script src="renderer.js?v=armed-warrior"></script>
 <script>
   const rotation=document.querySelector('#rotation'),zoom=document.querySelector('#zoom');
   const renderers=Object.keys(CharacterGLB).map(role=>({role,renderer:new CharacterRenderer(document.getElementById(role),[role])}));
