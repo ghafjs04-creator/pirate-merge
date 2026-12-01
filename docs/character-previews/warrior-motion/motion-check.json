@@ -1,0 +1,324 @@
+{
+  "facing": {
+    "eight": [
+      {
+        "role": "warrior",
+        "worldDegrees": 0,
+        "worldError": 0,
+        "projectedError": 2.8211520024581395e-12,
+        "cachedError": 0.044738195931813114
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 45,
+        "worldError": 2.875221432043019e-12,
+        "projectedError": 2.5126381983561783e-12,
+        "cachedError": 0.03699091843831689
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 90,
+        "worldError": 0,
+        "projectedError": 1.7683884028937153e-12,
+        "cachedError": 0.12623740222734456
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 135,
+        "worldError": 2.875221432043019e-12,
+        "projectedError": 2.4172215579122727e-12,
+        "cachedError": 0.059068494205578984
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 180,
+        "worldError": 0,
+        "projectedError": 2.7988881196878947e-12,
+        "cachedError": 0.04473819593179085
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 225,
+        "worldError": 0.000023859278259569788,
+        "projectedError": 0.000012319662993374839,
+        "cachedError": 0.03699091843832166
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 270,
+        "worldError": 0.000023859288030233768,
+        "projectedError": 0.000027197078139596363,
+        "cachedError": 0.12623740223258612
+      },
+      {
+        "role": "warrior",
+        "worldDegrees": 315,
+        "worldError": 0.000023859285180456774,
+        "projectedError": 0.000040158128902091486,
+        "cachedError": 0.05906849420359431
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 0,
+        "worldError": 0.000023859288044267186,
+        "projectedError": 0.000014429194723944816,
+        "cachedError": 0.044738195931813114
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 45,
+        "worldError": 0.000023859290944933056,
+        "projectedError": 0.000012319669515102213,
+        "cachedError": 0.03699091843831689
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 90,
+        "worldError": 0.000023859288044267186,
+        "projectedError": 0.000027197072917125575,
+        "cachedError": 0.12623740222734456
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 135,
+        "worldError": 0.000023859285194490192,
+        "projectedError": 0.00004015812687925871,
+        "cachedError": 0.059068494205578984
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 180,
+        "worldError": 0.000023859288095156062,
+        "projectedError": 0.000014429194765292026,
+        "cachedError": 0.04473819593179085
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 225,
+        "worldError": 0.00002385929099582193,
+        "projectedError": 0.000012319669558039702,
+        "cachedError": 0.03699091843832166
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 270,
+        "worldError": 0.000023859288095156062,
+        "projectedError": 0.000027197078215929675,
+        "cachedError": 0.12623740223258612
+      },
+      {
+        "role": "sniper",
+        "worldDegrees": 315,
+        "worldError": 0.000023859285194490192,
+        "projectedError": 0.000040158128902091486,
+        "cachedError": 0.05906849420359431
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 0,
+        "worldError": 0.000023859288109189477,
+        "projectedError": 0.000014429194752569808,
+        "cachedError": 0.044738195931813114
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 45,
+        "worldError": 0.00002385929095896647,
+        "projectedError": 0.00001231966955326887,
+        "cachedError": 0.03699091843831689
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 90,
+        "worldError": 0.000023859288109189477,
+        "projectedError": 0.000027197072987097778,
+        "cachedError": 0.12623740222734456
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 135,
+        "worldError": 0.000023859285259412483,
+        "projectedError": 0.00004015812690470315,
+        "cachedError": 0.059068494205578984
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 180,
+        "worldError": 0.000023859288109189477,
+        "projectedError": 0.000014429194765292026,
+        "cachedError": 0.04473819593179085
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 225,
+        "worldError": 0.00002385929095896647,
+        "projectedError": 0.000012319669507150826,
+        "cachedError": 0.03699091843832166
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 270,
+        "worldError": 0.000023859288210967228,
+        "projectedError": 0.000027197078343151862,
+        "cachedError": 0.12623740223258612
+      },
+      {
+        "role": "mage",
+        "worldDegrees": 315,
+        "worldError": 0.000023859285259412483,
+        "projectedError": 0.000040158129118369206,
+        "cachedError": 0.05906849420359431
+      }
+    ],
+    "reverse": [
+      3.0367474338561635,
+      3.036747433856164,
+      3.0367474338561635
+    ],
+    "cameraError": 0,
+    "jitter": 0,
+    "trackingError": 0,
+    "movedTargetError": 0,
+    "cooldownUnchanged": true,
+    "beforeTime": 0.3042666719357172,
+    "contactTime": 0.5399999999999999,
+    "instantContact": true,
+    "idle": "Idle",
+    "stopError": 0,
+    "curveError": 3.583636250385855,
+    "closest": 38.88735942198181,
+    "collisionError": 0,
+    "firstTurn": 44.41164183816177,
+    "reversed": 0.11375482371364111,
+    "stopped": "Idle",
+    "offscreen": {
+      "sprites": 0,
+      "distance": 0.8000000000000058
+    }
+  },
+  "benchmarks": {
+    "previous": [
+      {
+        "mode": "Walk",
+        "frames": 120,
+        "fps": 158.3531274742676,
+        "median": 6.099999999999909,
+        "p95": 6.199999999999989,
+        "drawMedian": 0.9000000357627869,
+        "drawP95": 1.5,
+        "cache": {
+          "hits": 5835,
+          "misses": 165,
+          "generatedMs": 28.400000035762787,
+          "maxMissMs": 0.40000003576278687,
+          "hitRate": 0.9725,
+          "entries": 165,
+          "pixelBytes": 32440320
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "mode": "Attack",
+        "frames": 120,
+        "fps": 165.01650165016505,
+        "median": 6.099999999999909,
+        "p95": 6.100000000000136,
+        "drawMedian": 0.8999999761581421,
+        "drawP95": 1.4000000357627869,
+        "cache": {
+          "hits": 5986,
+          "misses": 14,
+          "generatedMs": 5.8000001311302185,
+          "maxMissMs": 0.6000000238418579,
+          "hitRate": 0.9976666666666667,
+          "entries": 14,
+          "pixelBytes": 2752512
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "mode": "Turning",
+        "frames": 120,
+        "fps": 63.67061070727437,
+        "median": 17.799999999999727,
+        "p95": 19.09999999999991,
+        "drawMedian": 6.600000023841858,
+        "drawP95": 10.899999976158142,
+        "cache": {
+          "hits": 2936,
+          "misses": 3064,
+          "generatedMs": 723.599999666214,
+          "maxMissMs": 3.699999988079071,
+          "hitRate": 0.48933333333333334,
+          "entries": 256,
+          "pixelBytes": 50331648
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      }
+    ],
+    "current": [
+      {
+        "mode": "Walk",
+        "frames": 120,
+        "fps": 164.99381273202255,
+        "median": 6.099999999999909,
+        "p95": 6.2000000000000455,
+        "drawMedian": 0.9000000357627869,
+        "drawP95": 1.5,
+        "cache": {
+          "hits": 5811,
+          "misses": 189,
+          "generatedMs": 51.30000066757202,
+          "maxMissMs": 1.0999999642372131,
+          "hitRate": 0.9685,
+          "entries": 189,
+          "pixelBytes": 9289728
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "mode": "Attack",
+        "frames": 120,
+        "fps": 165.016501650165,
+        "median": 6.099999999999909,
+        "p95": 6.199999999999818,
+        "drawMedian": 1,
+        "drawP95": 1.5,
+        "cache": {
+          "hits": 5959,
+          "misses": 41,
+          "generatedMs": 19.199999928474426,
+          "maxMissMs": 1,
+          "hitRate": 0.9931666666666666,
+          "entries": 41,
+          "pixelBytes": 2015232
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "mode": "Turning",
+        "frames": 120,
+        "fps": 155.96568754873925,
+        "median": 6.099999999999909,
+        "p95": 7.199999999999818,
+        "drawMedian": 1.4000000357627869,
+        "drawP95": 3.400000035762787,
+        "cache": {
+          "hits": 4802,
+          "misses": 1198,
+          "generatedMs": 198.39999854564667,
+          "maxMissMs": 2.400000035762787,
+          "hitRate": 0.8003333333333333,
+          "entries": 1024,
+          "pixelBytes": 50331648
+        },
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      }
+    ]
+  },
+  "combatHashes": {
+    "previous": "a94ba58a7e575ef62642b7fbbb6945dbb660b3046cbfac5c781b034bef26ddee",
+    "current": "a94ba58a7e575ef62642b7fbbb6945dbb660b3046cbfac5c781b034bef26ddee"
+  },
+  "errors": []
+}

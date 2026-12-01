@@ -46,9 +46,9 @@
 ### 3D 캐릭터
 
 - `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. 전사 동작을 Idle, Walk, Attack 중에서 선택할 수 있어요. WebGL을 지원하는 브라우저가 필요해요.
-- 일반 게임에는 검과 방패를 든 `assets/characters/warrior/warrior_refined.glb`가 등장해요. 시민 뽑기로 전사를 얻고 총공격을 누르면 새 동작을 볼 수 있어요. 직업은 무작위예요.
+- 일반 게임에서 시민 뽑기로 전사를 얻은 뒤 총공격을 누르면 검을 들어 베는 동작을 볼 수 있어요. 후퇴를 누르면 전사가 돌아서서 기지로 걸어와요. 직업은 무작위예요. [게임 시작](index.html) · [동작별 GIF와 8방향 이동 영상](docs/character-previews/warrior-motion/review.html)
 - `index.html?artTest=1`에서 1/10/20/40명, 적 90명과 보스, 직업·등급·동작·지점·배율·캐시를 바꿔 볼 수 있어요. 이 화면은 렌더링 시험용으로 전투와 전적 저장을 진행하지 않아요.
-- 플레이용 전사는 `python tools/characters/blender.py --script tools/characters/rig_refined_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 재생성해요. `node tools/characters/preview_blockout.mjs --play`로 Windows Chrome에서 실제 전투와 동작을 검증해요.
+- 현재 플레이용 파일은 `assets/characters/warrior/warrior_motion.glb`예요. `python tools/characters/blender.py --script tools/characters/animate_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 재생성해요. Windows Chrome에서 `node tools/characters/preview_blockout.mjs --play`로 실제 전투, `--motion`으로 방향·전투 재현·군집 성능을 검증해요. [원본, 재현 절차 및 검수 결과](docs/warrior-motion.md)
 - 원본 GLB를 교체한 뒤 `python tools/characters/bundle_models.py`를 실행하면 인게임용 `models.js`와 통계 `manifest.json`이 갱신돼요. `build_models.py`는 기존 절차적 시안을 생성하며 업로드된 전사 파일을 보존해요.
 - 레퍼런스 원본은 `references/characters/`, 검토 이미지와 적용 방식은 `docs/character-previews/`와 `docs/character-models.md`에 있어요.
 

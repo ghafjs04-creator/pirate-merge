@@ -6,7 +6,8 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 const variant=process.argv.includes('--armed')?'armed':process.argv.includes('--neutral')?'neutral':null;
-const play=process.argv.includes('--play');
+const motionTest=process.argv.includes('--motion');
+const play=process.argv.includes('--play')||motionTest;
 const bodyReview=Boolean(variant)||process.argv.includes('--body');
 const root=resolve(import.meta.dirname,'../..');
 const out=join(root,'docs/character-previews',...(variant?['warrior-refinement',variant]:[bodyReview?'warrior-body':'warrior-blockout']));
@@ -27,7 +28,7 @@ try{
   const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
   await send('Page.enable');await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-  await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.requestAnimationFrame=()=>0;'});
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.__testRAF=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;'});
   const page=play ? (process.env.WARRIOR_TEST_URL||pathToFileURL(join(root,'index.html')).href) : pathToFileURL(join(root,'index.html')).href+'?artTest=1';
   const open=async url=>{
     await send('Page.navigate',{url});
@@ -35,9 +36,12 @@ try{
     throw Error('검증 화면을 불러오지 못했습니다. '+url);
   };
   await open(page);
-  if(play){
+  if(motionTest){
+    const {verifyMotion}=await import('./verify_warrior_motion.mjs');
+    await verifyMotion({root,run,errors,open,page});
+  }else if(play){
     const {verifyPlayableWarrior}=await import('./verify_playable_warrior.mjs');
-    await verifyPlayableWarrior({root,run,errors,open,page});
+    await verifyPlayableWarrior({root,run,errors,open,page,send});
   }else{
   const encoded=(await readFile(join(out,modelFile))).toString('base64');
   await run('CharacterGLB.warrior='+JSON.stringify(encoded)+';characterRenderer=new CharacterRenderer();');

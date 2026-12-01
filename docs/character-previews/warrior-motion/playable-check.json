@@ -1,0 +1,107 @@
+{
+  "model": {
+    "hash": "3c120f83b34c0e78ee46a53fec453d9f62512d884870e983893c37a26251799c",
+    "triangles": 8412,
+    "clips": {
+      "Idle": 2.799999952316284,
+      "Walk": 0.6399999856948853,
+      "Attack": 0.9599999785423279
+    },
+    "joints": 23,
+    "meshes": 3
+  },
+  "game": {
+    "seed": "BK6BBU",
+    "recruited": 16,
+    "warriors": 7,
+    "states": [
+      "Idle",
+      "Walk",
+      "Attack"
+    ],
+    "simulatedSeconds": 15.050000000000328,
+    "retreat": true,
+    "glError": 0
+  },
+  "jointMatrixChanges": {
+    "Idle": 0.08927464485168457,
+    "Walk": 0.91550612449646,
+    "Attack": 1.886155605316162
+  },
+  "borderClipping": [],
+  "enemyDirections": {
+    "cases": 16,
+    "maxDegrees": 0.00009395594930767148
+  },
+  "crowd": [
+    {
+      "clip": "Idle",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Walk",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Attack",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Idle",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Walk",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Attack",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    }
+  ],
+  "previewOk": true,
+  "devWalk": {
+    "clip": "Walk",
+    "time": 0.4492713399299201,
+    "stride": 7.940998800000003,
+    "glError": 0
+  },
+  "liveCamera": {
+    "running": true,
+    "zoomIn": true,
+    "dragPan": true,
+    "sameYaw": true,
+    "restored": true
+  },
+  "review": {
+    "images": 17,
+    "videoSeconds": 8,
+    "width": 960,
+    "height": 440
+  },
+  "errors": []
+}

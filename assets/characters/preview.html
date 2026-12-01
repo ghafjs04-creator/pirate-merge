@@ -31,10 +31,10 @@
     <figure><canvas id="sniper" width="480" height="600" aria-label="저격수 3D 모델"></canvas><figcaption>저격수 · 기존 시안 유지<small id="sniperStats"></small></figcaption></figure>
     <figure><canvas id="mage" width="480" height="600" aria-label="광역 3D 모델"></canvas><figcaption>광역 · 기존 시안 유지<small id="mageStats"></small></figcaption></figure>
   </div>
-  <p><a href="../../index.html" style="color:#f3cd88">게임으로 이동</a> · <a href="../../index.html?artTest=1" style="color:#f3cd88">군집 테스트</a> · <a href="../../docs/character-previews/warrior-refinement/review.html" style="color:#f3cd88">전사 원화와 모델 비교</a></p>
+  <p><a href="../../index.html" style="color:#f3cd88">게임으로 이동</a> · <a href="../../index.html?artTest=1" style="color:#f3cd88">군집 테스트</a> · <a href="../../docs/character-previews/warrior-motion/review.html" style="color:#f3cd88">동작 및 8방향 검수</a> · <a href="../../docs/character-previews/warrior-refinement/review.html" style="color:#f3cd88">전사 원화와 모델 비교</a></p>
   <details><summary>무장 전사 원화 보기</summary><img class="reference" src="../../references/characters/warrior_armed_turnaround.png" alt="검과 방패를 든 전사의 사방 턴어라운드"></details>
 </main>
-<script src="models.js?v=armed-warrior"></script><script src="gltf.js"></script><script src="renderer.js?v=armed-warrior"></script>
+<script src="models.js?v=warrior-motion"></script><script src="gltf.js?v=warrior-motion"></script><script src="renderer.js?v=warrior-motion"></script>
 <script>
   const rotation=document.querySelector('#rotation'),zoom=document.querySelector('#zoom');
   const renderers=Object.keys(CharacterGLB).map(role=>({role,renderer:new CharacterRenderer(document.getElementById(role),[role])}));
@@ -43,7 +43,8 @@
   animation.onchange=()=>{animationStart=performance.now()};
   const draw=()=>renderers.forEach(({role,renderer})=>{
     const clip=renderer.models[role].scene.animations.find(a=>a.name===animation.value);
-    renderer.render(role,+rotation.value,0.28,+zoom.value,animation.value,clip?(performance.now()-animationStart)/1000%clip.duration:0);
+    const padding=renderer.models[role].scene.doc.extras?.spriteHeightFactor??1;
+    renderer.render(role,+rotation.value,0.28,+zoom.value/padding,animation.value,clip?(performance.now()-animationStart)/1000%clip.duration:0);
   });
   rotation.oninput=zoom.oninput=draw;
   document.querySelectorAll('[data-angle]').forEach(button=>button.onclick=()=>{rotation.value=button.dataset.angle;draw()});

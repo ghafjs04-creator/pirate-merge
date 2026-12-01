@@ -1,6 +1,6 @@
 # 직업별 3D 모델 검토
 
-현재 전사는 무장 턴어라운드 기반 `warrior/warrior_refined.glb`다. 20관절 스킨으로 검과 방패를 든 대기·이동·공격 자세를 재생한다. 아래는 초기 제작·업로드 당시의 이력이다. [플레이용 전사와 검수 기록](warrior-refinement.md) · [이전 V2 결과](character-v2.md)
+게임은 무장 턴어라운드 기반 전사에 공격 GIF의 동작을 적용한 `warrior/warrior_motion.glb`를 사용한다. 23관절 스킨으로 대기·이동·공격을 재생한다. 아래에는 초기 제작과 업로드 당시의 설계를 기록했다. [현재 동작 및 방향 검수](warrior-motion.md) · [무장 모델 제작 이력](warrior-refinement.md) · [이전 V2 결과](character-v2.md)
 
 ## V1 제작 이력
 
