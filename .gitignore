@@ -1,3 +1,5 @@
 graphify-out/
 ref/
 __pycache__/
+build/blender-check/
+build/blender-user/

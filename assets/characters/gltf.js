@@ -123,11 +123,16 @@
         for(const child of node.children||[])visit(child,matrix);
       };
       for(const root of this.doc.scenes[this.doc.scene||0].nodes)visit(root,identity());
+      const palettes=[];
       for(const item of result)if(item.skin!=null){
         const skin=this.skins[item.skin];
         // 스킨 정점은 jointWorld * inverseBind로 변환한다. 메시 TRS는 중복 적용하지 않는다.
-        item.joints=new Float32Array(skin.joints.length*16);
-        skin.joints.forEach((joint,i)=>item.joints.set(multiply(world[joint],skin.inverse[i]),i*16));
+        if(!palettes[item.skin]){
+          const palette=new Float32Array(skin.joints.length*16);
+          skin.joints.forEach((joint,i)=>palette.set(multiply(world[joint],skin.inverse[i]),i*16));
+          palettes[item.skin]=palette;
+        }
+        item.joints=palettes[item.skin];
         item.matrix=identity();item.normal=normalMatrix(item.matrix);
       }
       if(this.sampleCache.size>=128)this.sampleCache.delete(this.sampleCache.keys().next().value);

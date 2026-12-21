@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>전사 동작 검수 · 당첨된 해적 키우기</title>
+  <style>
+    :root {color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#eae4d9;background:#15212a}
+    * {box-sizing:border-box}
+    body {max-width:1100px;margin:auto;padding:24px clamp(16px,4vw,48px) 56px}
+    h1,h2 {color:#fff1d9;line-height:1.2}
+    h1 {font-size:clamp(1.8rem,4vw,3rem);margin:25px 0 12px}
+    h2 {font-size:1.4rem;margin:36px 0 14px}
+    nav, .links {display:flex;flex-wrap:wrap;gap:8px 20px}
+    a {color:#f0c483;text-underline-offset:3px}
+    figure {margin:0;min-width:0}
+    img,video {display:block;width:100%;height:auto;background:#263039;border-radius:8px}
+    figcaption {padding-top:7px}
+    .clips,.views {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+    .clips img {aspect-ratio:1;object-fit:contain}
+    .views img {aspect-ratio:1}
+    details {margin:16px 0}
+    summary {cursor:pointer;color:#f0c483;margin-bottom:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="게임과 모델"><a href="../../../index.html">게임 시작</a><a href="../../../assets/characters/preview.html">3D 모델 회전</a><a href="../../../index.html?artTest=1">군집 테스트</a></nav>
+    <h1>전사 동작 검수</h1>
+  </header>
+  <main>
+    <section aria-labelledby="move">
+      <h2 id="move">8방향 이동</h2>
+      <figure>
+        <video controls playsinline preload="metadata" width="960" height="440" src="eight-directions.mp4" aria-label="전사가 전장에서 여덟 방향으로 전환하는 8초 영상"></video>
+        <figcaption>청록색 화살표는 이동 방향, 금색은 모델의 정면입니다. 오른쪽은 같은 프레임의 전사를 확대한 화면입니다. <a href="eight-directions.mp4">영상 열기</a></figcaption>
+      </figure>
+    </section>
+    <section aria-labelledby="animations">
+      <h2 id="animations">Blender 동작과 원본 시안</h2>
+      <div class="clips">
+        <figure><img src="idle.gif" alt="낮게 든 검과 방패, 호흡에 맞춰 움직이는 어깨"><figcaption>대기 · 2.80초</figcaption></figure>
+        <figure><img src="walk.gif" alt="무장한 전사의 제자리 보행 한 주기"><figcaption>이동 · 원본 0.64초</figcaption></figure>
+        <figure><img src="attack.gif" alt="검을 올려 반대편으로 베고 자세를 회복하는 전사"><figcaption>공격 · 원본 0.96초</figcaption></figure>
+        <figure><img src="../../../references/characters/warrior_attack_reference.gif" alt="사용자 제공 공격 동작 원본"><figcaption>사용자 제공 공격 시안</figcaption></figure>
+      </div>
+      <details>
+        <summary>정면·측면·사선·게임 시점의 대표 프레임 12장</summary>
+        <div class="views" id="views"></div>
+      </details>
+    </section>
+    <section aria-labelledby="field">
+      <h2 id="field">게임 전투 화면</h2>
+      <figure><a href="playable-battle.png"><img loading="lazy" src="playable-battle.png" alt="시민 16명을 뽑고 총공격을 실행한 첫 전투"></a></figure>
+    </section>
+  </main>
+  <footer><h2>모델과 기록</h2><div class="links"><a href="../../../assets/characters/warrior/source/warrior_motion.blend">Blender 원본</a><a href="../../../assets/characters/warrior/warrior_motion.glb">게임용 GLB</a><a href="../../warrior-motion.md">제작 및 성능 보고서</a><a href="motion-check.json">방향·성능 측정값</a><a href="rig-check.json">관절·간섭 검사값</a></div></footer>
+  <script>
+    const views=document.getElementById('views');
+    for(const [clip,action] of [['idle','대기'],['walk','이동'],['attack','공격']]){
+      for(const [key,label] of [['front','정면'],['side','측면'],['quarter','사선'],['game','게임 시점']]){
+        const figure=document.createElement('figure'), link=document.createElement('a');
+        const image=document.createElement('img'),caption=document.createElement('figcaption');
+        link.href=image.src=clip+'-'+key+'.png';
+        caption.textContent=image.alt=action+' · '+label;
+        image.loading='lazy';link.append(image);figure.append(link,caption);views.append(figure);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,799 @@
+{
+  "unit": "비교 렌더 환산 픽셀",
+  "height": 602.7777777777778,
+  "referenceMask": "색 분할과 연결 성분을 이용한 근사치. 연한 털·접지 그림자 오차 포함",
+  "views": {
+    "front": {
+      "silhouetteIoU": 0.8196087807841186,
+      "sourceHeight": 626,
+      "sourceCenterX": 235,
+      "rows": [
+        {
+          "name": "머리 폭",
+          "ratio": 0.16,
+          "reference": {
+            "outer": 246,
+            "center": 78,
+            "regions": [
+              67,
+              78
+            ]
+          },
+          "model": {
+            "outer": 251,
+            "center": 88,
+            "regions": [
+              62,
+              88
+            ]
+          }
+        },
+        {
+          "name": "어깨·털",
+          "ratio": 0.3,
+          "reference": {
+            "outer": 315,
+            "center": 245,
+            "regions": [
+              58,
+              245
+            ]
+          },
+          "model": {
+            "outer": 334,
+            "center": 334,
+            "regions": [
+              334
+            ]
+          }
+        },
+        {
+          "name": "가슴·상완",
+          "ratio": 0.37,
+          "reference": {
+            "outer": 318,
+            "center": 318,
+            "regions": [
+              318
+            ]
+          },
+          "model": {
+            "outer": 350,
+            "center": 350,
+            "regions": [
+              350
+            ]
+          }
+        },
+        {
+          "name": "팔꿈치 근처",
+          "ratio": 0.44,
+          "reference": {
+            "outer": 378,
+            "center": 252,
+            "regions": [
+              116,
+              252
+            ]
+          },
+          "model": {
+            "outer": 394,
+            "center": 139,
+            "regions": [
+              89,
+              139,
+              129
+            ]
+          }
+        },
+        {
+          "name": "허리·전완",
+          "ratio": 0.49,
+          "reference": {
+            "outer": 353,
+            "center": 254,
+            "regions": [
+              78,
+              254
+            ]
+          },
+          "model": {
+            "outer": 371,
+            "center": 142,
+            "regions": [
+              51,
+              142,
+              127
+            ]
+          }
+        },
+        {
+          "name": "손바닥·골반",
+          "ratio": 0.62,
+          "reference": {
+            "outer": 318,
+            "center": 281,
+            "regions": [
+              21,
+              281
+            ]
+          },
+          "model": {
+            "outer": 299,
+            "center": 299,
+            "regions": [
+              299
+            ]
+          }
+        },
+        {
+          "name": "손끝·허벅지",
+          "ratio": 0.68,
+          "reference": {
+            "outer": 266,
+            "center": 266,
+            "regions": [
+              266
+            ]
+          },
+          "model": {
+            "outer": 284,
+            "center": 284,
+            "regions": [
+              284
+            ]
+          }
+        },
+        {
+          "name": "무릎",
+          "ratio": 0.76,
+          "reference": {
+            "outer": 240,
+            "center": 199,
+            "regions": [
+              199,
+              5
+            ]
+          },
+          "model": {
+            "outer": 247,
+            "center": null,
+            "regions": [
+              83,
+              83,
+              21
+            ]
+          }
+        },
+        {
+          "name": "종아리",
+          "ratio": 0.87,
+          "reference": {
+            "outer": 204,
+            "center": 204,
+            "regions": [
+              204
+            ]
+          },
+          "model": {
+            "outer": 200,
+            "center": null,
+            "regions": [
+              67,
+              67
+            ]
+          }
+        },
+        {
+          "name": "부츠 앞코",
+          "ratio": 0.97,
+          "reference": {
+            "outer": 240,
+            "center": 240,
+            "regions": [
+              240
+            ]
+          },
+          "model": {
+            "outer": 240,
+            "center": null,
+            "regions": [
+              72,
+              72
+            ]
+          }
+        }
+      ]
+    },
+    "left": {
+      "silhouetteIoU": 0.7797426135112174,
+      "sourceHeight": 626,
+      "sourceCenterX": 588,
+      "rows": [
+        {
+          "name": "머리 폭",
+          "ratio": 0.16,
+          "reference": {
+            "outer": 206,
+            "center": 86,
+            "regions": [
+              70,
+              86
+            ]
+          },
+          "model": {
+            "outer": 209,
+            "center": 101,
+            "regions": [
+              44,
+              101
+            ]
+          }
+        },
+        {
+          "name": "어깨·털",
+          "ratio": 0.3,
+          "reference": {
+            "outer": 236,
+            "center": 154,
+            "regions": [
+              62,
+              154
+            ]
+          },
+          "model": {
+            "outer": 247,
+            "center": 186,
+            "regions": [
+              41,
+              186
+            ]
+          }
+        },
+        {
+          "name": "가슴·상완",
+          "ratio": 0.37,
+          "reference": {
+            "outer": 214,
+            "center": 214,
+            "regions": [
+              214
+            ]
+          },
+          "model": {
+            "outer": 207,
+            "center": 141,
+            "regions": [
+              39,
+              141
+            ]
+          }
+        },
+        {
+          "name": "팔꿈치 근처",
+          "ratio": 0.44,
+          "reference": {
+            "outer": 177,
+            "center": 177,
+            "regions": [
+              177
+            ]
+          },
+          "model": {
+            "outer": 205,
+            "center": 205,
+            "regions": [
+              205
+            ]
+          }
+        },
+        {
+          "name": "허리·전완",
+          "ratio": 0.49,
+          "reference": {
+            "outer": 154,
+            "center": 154,
+            "regions": [
+              154
+            ]
+          },
+          "model": {
+            "outer": 185,
+            "center": 174,
+            "regions": [
+              174,
+              7
+            ]
+          }
+        },
+        {
+          "name": "손바닥·골반",
+          "ratio": 0.62,
+          "reference": {
+            "outer": 146,
+            "center": 146,
+            "regions": [
+              146
+            ]
+          },
+          "model": {
+            "outer": 147,
+            "center": 147,
+            "regions": [
+              147
+            ]
+          }
+        },
+        {
+          "name": "손끝·허벅지",
+          "ratio": 0.68,
+          "reference": {
+            "outer": 148,
+            "center": 148,
+            "regions": [
+              148
+            ]
+          },
+          "model": {
+            "outer": 140,
+            "center": 140,
+            "regions": [
+              140
+            ]
+          }
+        },
+        {
+          "name": "무릎",
+          "ratio": 0.76,
+          "reference": {
+            "outer": 99,
+            "center": 99,
+            "regions": [
+              99
+            ]
+          },
+          "model": {
+            "outer": 87,
+            "center": 87,
+            "regions": [
+              87
+            ]
+          }
+        },
+        {
+          "name": "종아리",
+          "ratio": 0.87,
+          "reference": {
+            "outer": 74,
+            "center": 74,
+            "regions": [
+              74
+            ]
+          },
+          "model": {
+            "outer": 74,
+            "center": 74,
+            "regions": [
+              74
+            ]
+          }
+        },
+        {
+          "name": "부츠 앞코",
+          "ratio": 0.97,
+          "reference": {
+            "outer": 110,
+            "center": 110,
+            "regions": [
+              110
+            ]
+          },
+          "model": {
+            "outer": 112,
+            "center": 112,
+            "regions": [
+              112
+            ]
+          }
+        }
+      ]
+    },
+    "back": {
+      "silhouetteIoU": 0.7519037583875263,
+      "sourceHeight": 626,
+      "sourceCenterX": 925,
+      "rows": [
+        {
+          "name": "머리 폭",
+          "ratio": 0.16,
+          "reference": {
+            "outer": 226,
+            "center": 78,
+            "regions": [
+              78,
+              51
+            ]
+          },
+          "model": {
+            "outer": 251,
+            "center": 88,
+            "regions": [
+              88,
+              61
+            ]
+          }
+        },
+        {
+          "name": "어깨·털",
+          "ratio": 0.3,
+          "reference": {
+            "outer": 286,
+            "center": 232,
+            "regions": [
+              232,
+              49
+            ]
+          },
+          "model": {
+            "outer": 334,
+            "center": 334,
+            "regions": [
+              334
+            ]
+          }
+        },
+        {
+          "name": "가슴·상완",
+          "ratio": 0.37,
+          "reference": {
+            "outer": 275,
+            "center": 275,
+            "regions": [
+              275
+            ]
+          },
+          "model": {
+            "outer": 350,
+            "center": 350,
+            "regions": [
+              350
+            ]
+          }
+        },
+        {
+          "name": "팔꿈치 근처",
+          "ratio": 0.44,
+          "reference": {
+            "outer": 334,
+            "center": 232,
+            "regions": [
+              232,
+              96
+            ]
+          },
+          "model": {
+            "outer": 394,
+            "center": 139,
+            "regions": [
+              129,
+              139,
+              89
+            ]
+          }
+        },
+        {
+          "name": "허리·전완",
+          "ratio": 0.49,
+          "reference": {
+            "outer": 325,
+            "center": 246,
+            "regions": [
+              246,
+              67
+            ]
+          },
+          "model": {
+            "outer": 370,
+            "center": 142,
+            "regions": [
+              127,
+              142,
+              50
+            ]
+          }
+        },
+        {
+          "name": "손바닥·골반",
+          "ratio": 0.62,
+          "reference": {
+            "outer": 272,
+            "center": 272,
+            "regions": [
+              272
+            ]
+          },
+          "model": {
+            "outer": 299,
+            "center": 299,
+            "regions": [
+              299
+            ]
+          }
+        },
+        {
+          "name": "손끝·허벅지",
+          "ratio": 0.68,
+          "reference": {
+            "outer": 261,
+            "center": 261,
+            "regions": [
+              261
+            ]
+          },
+          "model": {
+            "outer": 283,
+            "center": 283,
+            "regions": [
+              283
+            ]
+          }
+        },
+        {
+          "name": "무릎",
+          "ratio": 0.76,
+          "reference": {
+            "outer": 235,
+            "center": 189,
+            "regions": [
+              11,
+              189
+            ]
+          },
+          "model": {
+            "outer": 247,
+            "center": null,
+            "regions": [
+              21,
+              83,
+              83
+            ]
+          }
+        },
+        {
+          "name": "종아리",
+          "ratio": 0.87,
+          "reference": {
+            "outer": 191,
+            "center": 191,
+            "regions": [
+              191
+            ]
+          },
+          "model": {
+            "outer": 200,
+            "center": null,
+            "regions": [
+              67,
+              67
+            ]
+          }
+        },
+        {
+          "name": "부츠 앞코",
+          "ratio": 0.97,
+          "reference": {
+            "outer": 224,
+            "center": 224,
+            "regions": [
+              224
+            ]
+          },
+          "model": {
+            "outer": 240,
+            "center": null,
+            "regions": [
+              72,
+              72
+            ]
+          }
+        }
+      ]
+    },
+    "right": {
+      "silhouetteIoU": 0.7272059903097929,
+      "sourceHeight": 626,
+      "sourceCenterX": 1273,
+      "rows": [
+        {
+          "name": "머리 폭",
+          "ratio": 0.16,
+          "reference": {
+            "outer": 177,
+            "center": 84,
+            "regions": [
+              84,
+              54
+            ]
+          },
+          "model": {
+            "outer": 209,
+            "center": 101,
+            "regions": [
+              101,
+              44
+            ]
+          }
+        },
+        {
+          "name": "어깨·털",
+          "ratio": 0.3,
+          "reference": {
+            "outer": 212,
+            "center": 150,
+            "regions": [
+              150,
+              51
+            ]
+          },
+          "model": {
+            "outer": 247,
+            "center": 186,
+            "regions": [
+              186,
+              41
+            ]
+          }
+        },
+        {
+          "name": "가슴·상완",
+          "ratio": 0.37,
+          "reference": {
+            "outer": 197,
+            "center": 197,
+            "regions": [
+              197
+            ]
+          },
+          "model": {
+            "outer": 207,
+            "center": 141,
+            "regions": [
+              141,
+              39
+            ]
+          }
+        },
+        {
+          "name": "팔꿈치 근처",
+          "ratio": 0.44,
+          "reference": {
+            "outer": 173,
+            "center": 173,
+            "regions": [
+              173
+            ]
+          },
+          "model": {
+            "outer": 205,
+            "center": 205,
+            "regions": [
+              205
+            ]
+          }
+        },
+        {
+          "name": "허리·전완",
+          "ratio": 0.49,
+          "reference": {
+            "outer": 149,
+            "center": 149,
+            "regions": [
+              149
+            ]
+          },
+          "model": {
+            "outer": 185,
+            "center": 174,
+            "regions": [
+              7,
+              174
+            ]
+          }
+        },
+        {
+          "name": "손바닥·골반",
+          "ratio": 0.62,
+          "reference": {
+            "outer": 152,
+            "center": 152,
+            "regions": [
+              152
+            ]
+          },
+          "model": {
+            "outer": 147,
+            "center": 147,
+            "regions": [
+              147
+            ]
+          }
+        },
+        {
+          "name": "손끝·허벅지",
+          "ratio": 0.68,
+          "reference": {
+            "outer": 150,
+            "center": 150,
+            "regions": [
+              150
+            ]
+          },
+          "model": {
+            "outer": 140,
+            "center": 140,
+            "regions": [
+              140
+            ]
+          }
+        },
+        {
+          "name": "무릎",
+          "ratio": 0.76,
+          "reference": {
+            "outer": 107,
+            "center": 89,
+            "regions": [
+              89,
+              6
+            ]
+          },
+          "model": {
+            "outer": 87,
+            "center": 87,
+            "regions": [
+              87
+            ]
+          }
+        },
+        {
+          "name": "종아리",
+          "ratio": 0.87,
+          "reference": {
+            "outer": 69,
+            "center": 69,
+            "regions": [
+              69
+            ]
+          },
+          "model": {
+            "outer": 74,
+            "center": 74,
+            "regions": [
+              74
+            ]
+          }
+        },
+        {
+          "name": "부츠 앞코",
+          "ratio": 0.97,
+          "reference": {
+            "outer": 110,
+            "center": 110,
+            "regions": [
+              110
+            ]
+          },
+          "model": {
+            "outer": 112,
+            "center": 112,
+            "regions": [
+              112
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "landmarks": [],
+  "segments": []
+}

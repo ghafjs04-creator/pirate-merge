@@ -1,0 +1,43 @@
+{
+  "status": "승인 전 정적 본체",
+  "productionFilesChanged": false,
+  "cases": [
+    {
+      "stage": 1,
+      "count": 1,
+      "zoom": 1,
+      "units": 1,
+      "enemies": 91,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "stage": 1,
+      "count": 40,
+      "zoom": 1,
+      "units": 40,
+      "enemies": 91,
+      "radius": 10.481573573012673,
+      "glError": 0
+    },
+    {
+      "stage": 6,
+      "count": 40,
+      "zoom": 1,
+      "units": 40,
+      "enemies": 91,
+      "radius": 7.56,
+      "glError": 0
+    },
+    {
+      "stage": 1,
+      "count": 40,
+      "zoom": 2.4,
+      "units": 40,
+      "enemies": 91,
+      "radius": 25.155776575230416,
+      "glError": 0
+    }
+  ],
+  "errors": []
+}

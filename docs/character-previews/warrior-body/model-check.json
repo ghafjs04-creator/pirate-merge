@@ -1,0 +1,24 @@
+{
+  "status": "비율·실루엣 승인 대기",
+  "blender": "5.3.0",
+  "input": "references/characters/warrior_turnaround.png",
+  "source_image_px": [
+    1448,
+    1086
+  ],
+  "orthographic": {
+    "height_px": 700,
+    "world_height": 2.88,
+    "ground_from_top_px": 651.3888888888888
+  },
+  "mesh": {
+    "vertices": 3090,
+    "triangles": 5868,
+    "objects": 82,
+    "materials": 18,
+    "glb_vertices": 11358,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0
+  },
+  "scope": "중립 정적 본체. 리깅·애니메이션·무기·방패는 제외"
+}

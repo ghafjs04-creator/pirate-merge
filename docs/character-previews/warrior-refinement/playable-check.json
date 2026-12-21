@@ -1,0 +1,84 @@
+{
+  "model": {
+    "hash": "4dc66d413bc960b733ca668b8aceead8c38ca48660930a193552150c265d91dc",
+    "triangles": 8412,
+    "clips": {
+      "Idle": 2.799999952316284,
+      "Walk": 0.6000000238418579,
+      "Attack": 0.44999998807907104
+    },
+    "joints": 20,
+    "meshes": 3
+  },
+  "game": {
+    "seed": "BK6BBU",
+    "recruited": 16,
+    "warriors": 7,
+    "states": [
+      "Idle",
+      "Walk",
+      "Attack"
+    ],
+    "simulatedSeconds": 15.050000000000328,
+    "retreat": true,
+    "glError": 0
+  },
+  "jointMatrixChanges": {
+    "Idle": 0.04449453949928284,
+    "Walk": 1.2749075889587402,
+    "Attack": 1.102211594581604
+  },
+  "sideClipping": [],
+  "crowd": [
+    {
+      "clip": "Idle",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Walk",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Attack",
+      "stage": 1,
+      "zoom": 1,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Idle",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Walk",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    },
+    {
+      "clip": "Attack",
+      "stage": 6,
+      "zoom": 2.4,
+      "warriors": 40,
+      "enemies": 91,
+      "glError": 0
+    }
+  ],
+  "previewOk": true,
+  "errors": []
+}

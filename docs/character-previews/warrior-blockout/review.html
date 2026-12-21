@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전사 블록아웃 승인 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a21;color:#eee5d4;font:16px/1.65 system-ui,sans-serif}main{max-width:1600px;margin:auto;padding:28px}h1{font-size:28px;margin:6px 0}h2{font-size:21px;margin-top:36px}.badge{display:inline-block;color:#f6d594;border:1px solid #8b7751;border-radius:20px;padding:2px 12px}p{max-width:1000px;color:#c4ceca}a{color:#efd09d}nav{display:flex;flex-wrap:wrap;gap:18px;margin:20px 0}img{display:block;max-width:100%;height:auto;background:#17232c;border-radius:8px}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.note{border-left:3px solid #c6a568;padding-left:15px}li{margin:5px 0}@media(max-width:750px){main{padding:14px}.pair{grid-template-columns:1fr}}
+</style><main>
+<span class="badge">블록아웃 01 · 승인 대기</span>
+<h1>큰 형태와 병력 가독성 검토</h1>
+<p>레퍼런스의 넓은 어깨, 두꺼운 상체, 짧은 다리, 대검과 방패 비율을 먼저 확인합니다. 얼굴·털 가닥·장식·최종 스킨은 다음 단계입니다. 현재 게임의 전사 모델은 교체하지 않았습니다.</p>
+<nav><a href="#shape">실루엣</a><a href="#base">A포즈</a><a href="#wire">와이어</a><a href="#game">게임 축소</a><a href="#equipment">장비</a><a href="../../../assets/characters/warrior/source/warrior_blockout.blend">Blender 원본</a><a href="../../warrior-blockout.md">검토 메모</a></nav>
+<h2 id="shape">1. 레퍼런스와 블록아웃</h2>
+<p>정면·측면·후면은 동일한 정투영 배율입니다. 사선은 원근 카메라입니다. 별도 후면 원화가 없어 뒤쪽 구조는 추정했습니다. 이미지를 누르면 원본 크기로 열립니다.</p>
+<a href="approval-sheet.png"><img src="approval-sheet.png" alt="레퍼런스와 정면 측면 후면 사선 블록아웃"></a>
+<h2 id="base">2. 파생형을 위한 중립 A포즈</h2>
+<p>머리 장식 제외 약 4.8등신. 20개 본의 중립 골격을 두고 검토 자세를 별도로 복제했습니다. 손 길이·어깨 폭·검/방패 장착점을 공통 기준으로 관리합니다.</p>
+<a href="a-pose-sheet.png"><img src="a-pose-sheet.png" alt="기준선이 있는 A포즈 정면 측면 후면"></a>
+<h2 id="wire">3. 실제 면 경계</h2>
+<p>1,106삼각형, 37개 분리 메시, 9개 단색 재질, 텍스처 없음. 블록아웃의 실제 면 경계를 그렸습니다. 관절 부위는 강체 덩어리로 연결했으며 최종 애니메이션용 면 흐름은 아직 만들지 않았습니다.</p>
+<a href="wire-sheet.png"><img src="wire-sheet.png" alt="정면과 사선 와이어프레임"></a>
+<h2 id="game">4. 기존 게임 카메라의 축소 시야</h2>
+<p>실제 게임 렌더러에서 메모리의 모델만 바꿔 촬영했습니다. 9급 40명, 일반 적 90명과 보스, 기본 배율입니다. 두 전투 지도는 원본 840×540 픽셀입니다. 피해 상태를 가정해 체력바를 표시했습니다. 최종 지점에서는 병력과 체력바의 밀집이 커 개별 장비 판독이 어렵습니다.</p>
+<a href="game-readability.png"><img src="game-readability.png" alt="첫 지점과 최종 지점의 실제 게임 축소 화면"></a>
+<div class="pair"><div><p>1명 · 기본 배율</p><a href="game-stage-1-count-1-zoom-1-field.png"><img src="game-stage-1-count-1-zoom-1-field.png" alt="기본 시야의 전사 한 명"></a></div><div><p>40명 · 2.4배 확대</p><a href="game-stage-1-count-40-zoom-2.4-field.png"><img src="game-stage-1-count-40-zoom-2.4-field.png" alt="최대 확대의 전사 40명"></a></div></div>
+<h2 id="equipment">5. 분리된 장비의 크기</h2>
+<p>대검 길이 1.85, 방패 높이 1.08 모델 단위. 두 장비는 개별 카메라로 맞춰 출력했으므로 화면상의 길이를 서로 직접 비교하지 않습니다. 검의 홈과 방패 문양 세분화는 승인 후 진행합니다.</p>
+<a href="equipment-sheet.png"><img src="equipment-sheet.png" alt="대검과 방패 분리 시트"></a>
+<h2>승인 전에 확인할 부분</h2>
+<ol><li>상체와 어깨를 더 넓히거나, 다리를 더 짧게 할 필요가 있는가?</li><li>대검과 방패가 캐릭터의 중심 실루엣으로 충분히 읽히는가?</li><li>머리와 큰 부츠의 비율이 레퍼런스의 무게감을 유지하는가?</li><li>기본 게임 시야에서 이 형태로 세부 작업을 진행해도 되는가?</li></ol>
+<p class="note">이 화면은 승인 결과를 저장하지 않습니다. 채팅에 승인 또는 수정할 비율을 남겨 주세요. 승인 전에는 세부 모델링·최종 리깅·애니메이션·게임 교체를 진행하지 않습니다.</p>
+</main></html>

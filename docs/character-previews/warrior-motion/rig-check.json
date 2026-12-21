@@ -1,0 +1,27 @@
+{
+  "Idle": {
+    "bladeIntersections": {},
+    "shieldCostumeIntersections": {},
+    "equipmentMaxError": 4.805480091749757e-07,
+    "lowestSole": -2.994233341269137e-07,
+    "loopMaxMatrixError": 2.384185791015625e-07
+  },
+  "Walk": {
+    "bladeIntersections": {},
+    "shieldCostumeIntersections": {},
+    "equipmentMaxError": 5.364418029785156e-07,
+    "lowestSole": -3.4312517982471036e-07,
+    "loopMaxMatrixError": 2.682209014892578e-07,
+    "stanceSlipModelUnits": [
+      5.959471066074862e-07,
+      5.470712978183911e-07
+    ]
+  },
+  "Attack": {
+    "bladeIntersections": {},
+    "shieldCostumeIntersections": {},
+    "equipmentMaxError": 4.968795775114642e-07,
+    "lowestSole": -5.901910071770544e-07,
+    "loopMaxMatrixError": 2.384185791015625e-07
+  }
+}
