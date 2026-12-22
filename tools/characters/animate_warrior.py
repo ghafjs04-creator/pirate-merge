@@ -104,20 +104,39 @@ class Pose:
 def animate(rig,clip,p):
     phase=p*math.tau; wave=math.sin(phase)
     wrist,blade,twist,low=keypose(p if clip=='Attack' else 0)
-    lean=0;shift=0
+    lean=shift=forward=bank=hip_turn=swing=settle=0
     if clip=='Idle':
         low+=.008*wave;shift=.009*wave;lean=1.3*wave
         wrist+=V((.009*wave,0,.010*wave));twist+=1.3*wave
     elif clip=='Walk':
-        low-=.029+.016*math.cos(phase*2);shift=.025*math.cos(phase)
-        lean=3;twist+=5*math.sin(phase)
-        wrist+=V((.015*wave,.058*wave,.016*math.cos(phase*2)))
+        # 발을 디딘 직후 무릎으로 충격을 받고, 지지발 위로 골반을 옮긴다.
+        settle=math.cos(2*phase-.62)
+        low-=.059+.032*settle
+        shift=-.052*wave
+        hip_turn=6*math.cos(phase)
+        bank=3.5*wave
+        lean=6+2.4*settle
+        swing=math.cos(phase-.38)
+        twist-=9*swing
+        wrist+=V((shift-.025,.145*swing-.055,-.032*settle-.024))
+        blade=angles(9*math.cos(phase-.78),3*wave,0)@blade
     else:
-        shift=.16*math.sin(math.pi*p)*math.sin((p-.38)*math.pi)
-        lean=12*math.sin(math.pi*p)**2
-    pose=Pose(rig,V((shift,0,low)))
-    pose.set('골반',angles(0,0,twist*.22))
-    pose.set('척추',angles(lean*.45,0,twist*.32))
+        # 검보다 골반이 먼저 돌아가고, 타격 직후까지 무릎과 흉곽이 내려간다.
+        def pulse(start,peak,end):
+            return ramp(p,start,peak) if p<peak else 1-ramp(p,peak,end)
+        load=pulse(0,.35,.53)
+        drive=pulse(.38,.59,1)
+        settle=pulse(.48,.64,.96)
+        shift=-.075*load+.11*drive
+        forward=.045*load-.10*drive
+        low-=.045*load+.073*settle
+        lean=-6*load+18*drive+4*settle
+        bank=-4*load+6*drive
+        hip_turn=-5*load+9*pulse(.32,.51,.79)
+        wrist+=V((0,forward,-.055*settle))
+    pose=Pose(rig,V((shift,forward,low)))
+    pose.set('골반',angles(0,0,twist*.22+hip_turn))
+    pose.set('척추',angles(lean*.45,bank,twist*.32-hip_turn))
     pose.set('가슴',angles(lean*.55,0,twist*.46))
     pose.set('목',angles(-lean*.36,0,-twist*.22))
     pose.set('머리',angles(-lean*.26,0,-twist*.29))
@@ -135,9 +154,11 @@ def animate(rig,clip,p):
     shield_rest=rig.data.bones['왼손'].head_local.copy()
     guard=math.sin(p*math.pi)**2 if clip=='Attack' else 0
     # 들린 방패 윗테와 어깨 털, 보행 중 아랫테와 옷단 사이에 여유를 둔다.
-    shield_rest+=V((.20*guard+(.055 if clip=='Walk' else 0),
-                    -.31*guard-(.025*wave if clip=='Walk' else 0),.13*guard+low*.40))
-    pose.limb(('왼팔','왼팔꿈치','왼손'),shield_rest,V((.84,.14,1.46)),angles(-14*guard,4*guard,-12*guard))
+    # 내려칠 때 방패를 옆으로 열어 앞으로 쏠리는 머리카락을 피한다.
+    brace=settle if clip=='Attack' else 0
+    shield_rest+=V((.20*guard+.19*brace+(.11+shift if clip=='Walk' else 0),
+                    -.31*guard+forward+.14*brace-.09*swing,.13*guard+low*.40))
+    pose.limb(('왼팔','왼팔꿈치','왼손'),shield_rest,V((.84,.14,1.46)),angles(-14*guard-5*swing,4*guard,-12*guard))
     for side,sign in [('오른',-1),('왼',1)]:
         ankle=rig.data.bones[side+'발'].head_local.copy()
         ankle.x+=sign*.055
@@ -151,9 +172,9 @@ def animate(rig,clip,p):
                 ankle.z+=.155*math.sin(math.pi*u)**2
                 foot=angles(-12*math.sin(math.tau*u)*math.sin(math.pi*u))
         pose.limb((side+'허벅지',side+'무릎',side+'발'),ankle,V((sign*.29,-1.0,.55)),foot)
-    lag=(twist+5) if clip=='Attack' else wave
+    lag=(twist+5) if clip=='Attack' else -8*swing if clip=='Walk' else wave
     pose.set('허리 겹옷',angles(-lean*.34,0,-lag*.16))
-    pose.set('묶음',angles(lean*.38,0,-lag*.22))
+    pose.set('묶음',angles(lean*.38+4*settle,0,-lag*.22))
     pose.set('땋은 머리',angles(-lean*.55,.07*lag,-lag*.14))
     pose.set('등털',angles(lean*.41+.8*wave,0,-lag*.09))
 

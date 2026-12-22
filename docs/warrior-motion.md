@@ -1,6 +1,14 @@
 # 전사 동작과 유닛 방향 검수
 
-일반 게임에서 시민을 뽑아 전사를 확보한 뒤 **총공격**을 누르면 보행과 검 공격을, **후퇴**를 누르면 기지 방향으로 돌아서는 동작을 볼 수 있다. 검수 화면에서는 세 동작과 8방향 이동 영상을 바로 재생할 수 있다. [게임 시작](../index.html) · [동작 검수 화면](character-previews/warrior-motion/review.html) · [모델 회전·확대](../assets/characters/preview.html)
+일반 게임에서 전사를 선택하고 우클릭으로 이동시킨 뒤 **본진 복귀**를 누르면 방향 전환과 보행을 볼 수 있다. 본진 앞에 적이 접근하면 검으로 공격한다. [게임 시작](../index.html) · [모델 회전·확대](../assets/characters/preview.html) · [이전 동작 검수 화면](character-previews/warrior-motion/review.html)
+
+## 2026-12-21 보행과 공격 보정
+
+[변경 전후 비교 영상](character-previews/warrior-motion/weight-comparison.mp4)은 같은 각도와 시각에 두 GLB를 게임의 WebGL 렌더러로 그렸다. 왼쪽은 변경 전, 오른쪽은 변경 후다. 보행과 두 방향의 공격을 원본 속도로 반복한다. 아래의 기존 GIF와 군집 성능 자료는 보정 전 기록이다.
+
+보행에서는 발을 디딘 직후 무릎을 굽히고 골반과 가슴을 반대로 돌린다. 검 끝은 손목보다 늦게 움직인다. 공격은 준비 때 뒤로 물러난 상체가 골반 회전을 따라 앞으로 나가고, 검을 내리친 뒤까지 무릎이 굽혀진다. 방패를 옆으로 열어 땋은 머리와 겹치지 않게 했다.
+
+Blender 5.3.0에서 [리그 검사](character-previews/warrior-motion/rig-check.json)를 다시 실행했다. 검사한 키에서 검날·방패와 검사 대상 사이의 교차는 0건이었다. 접지 구간의 발 미끄러짐과 바닥 아래 오차는 각각 모델 단위 0.000001 미만이었다.
 
 ## Blender 모델과 동작
 

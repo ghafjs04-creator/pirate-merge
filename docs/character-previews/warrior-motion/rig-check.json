@@ -9,19 +9,19 @@
   "Walk": {
     "bladeIntersections": {},
     "shieldCostumeIntersections": {},
-    "equipmentMaxError": 5.364418029785156e-07,
-    "lowestSole": -3.4312517982471036e-07,
-    "loopMaxMatrixError": 2.682209014892578e-07,
+    "equipmentMaxError": 5.693725697559952e-07,
+    "lowestSole": -4.607377377396915e-07,
+    "loopMaxMatrixError": 2.980232238769531e-07,
     "stanceSlipModelUnits": [
-      5.959471066074862e-07,
-      5.470712978183911e-07
+      9.009738762277841e-07,
+      5.193054674057507e-07
     ]
   },
   "Attack": {
     "bladeIntersections": {},
     "shieldCostumeIntersections": {},
-    "equipmentMaxError": 4.968795775114642e-07,
-    "lowestSole": -5.901910071770544e-07,
+    "equipmentMaxError": 5.101335873789695e-07,
+    "lowestSole": -6.40507039406657e-07,
     "loopMaxMatrixError": 2.384185791015625e-07
   }
 }

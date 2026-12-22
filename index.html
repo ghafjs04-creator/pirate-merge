@@ -197,8 +197,8 @@ const CONFIG = {
     tileSize: 88,
   },
   camera: {
-    tilt: 0.49,           // 쿼터뷰 세로 압축
-    minZoom: 0.8, maxZoom: 2.4, fitPadding: 56,
+    tilt: 0.6,            // 앞뒤 줄이 덜 겹치도록 세로 압축을 완화
+    minZoom: 0.8, maxZoom: 3.2, fitPadding: 30, homeZoom: 2.6,
     wheelSensitivity: 0.0016, zoomResponse: 14,
     dragThreshold: 6,   // 클릭과 드래그를 구분하는 거리 (CSS px)
   },
@@ -375,6 +375,12 @@ applyStatGrowth();
   }
   #stageInfo .t { font-weight: 700; color: #ffd54f; font-size: 15px; }
   #stageInfo small { color: #c9d3cf; }
+  #viewToggle {
+    position: absolute; left: clamp(5px, 2vw, 14px); bottom: clamp(5px, 2vw, 14px);
+    padding: 8px 11px; border: 1px solid #8ba39c; border-radius: 9px;
+    background: #101c20ee; color: #ffe1a6; font-size: 13px;
+  }
+  #viewToggle:hover { background: #274541; }
   #bossProgress {
     position: absolute; right: clamp(5px, 2vw, 14px); bottom: clamp(5px, 2vw, 14px);
     padding: 6px 8px 8px; border: 1px solid #63756d; border-radius: 9px;
@@ -487,6 +493,7 @@ applyStatGrowth();
     <div class="fieldbar" data-dev><button id="dragMode"></button><span>전장을 끌어 화면 이동</span></div>
     <canvas id="field" aria-label="전투 지도"></canvas>
     <div id="selBox" hidden></div>
+    <button id="viewToggle" hidden>본진 확대</button>
     <div id="stageInfo" aria-live="polite" hidden></div>   <!-- 지금 지점의 웨이브·보스 특성 (재현 요청으로 추가, 모양은 정원 영역) -->
     <div id="bossProgress" role="group" aria-label="보스 진행도" hidden>
       <p id="bossCaption" role="status"></p>
@@ -1084,6 +1091,7 @@ function startRun(seed, level) {
   renderRun();
   if (!DEV_UI) {
     beginBattleView();
+    $('viewToggle').hidden = false;
     $('roster').hidden = false;
     $('bossProgress').hidden = false;
     renderBossProgress();
@@ -1357,8 +1365,27 @@ function beginBattleView() {
   Object.assign(camera, center, { origin: center, panX: 0, panY: 0,
     area, fitScale, basis: { a, b, c, d, det }, halfX, halfY, locked: true });
   camera.zoom = camera.targetZoom = limitCameraZoom(1);
+  camera.anchor = null;
+  $('viewToggle').textContent = '본진 확대';
   refreshCameraView();
 }
+// 카메라만 이동한다. 부대 명령과 선택은 그대로 둔다.
+$('viewToggle').onclick = () => {
+  const focus = camera.targetZoom === 1;
+  camera.zoom = camera.targetZoom = limitCameraZoom(focus ? CAMERA.homeZoom : 1);
+  camera.anchor = null;
+  camera.panX = camera.panY = 0;
+  if (focus) {
+    const front = fromBattle(camera.area, CONFIG.front.holdDist, 0);
+    const point = worldToScreen(front.x, front.y, { ...camera.origin, ...camera.basis });
+    camera.panX = point.x - VIEWPORT.width / 2;
+    // 투영 기준은 발이므로 모델과 체력바 높이만큼 위쪽 공간을 남긴다.
+    camera.panY = point.y - VIEWPORT.height / 2 - 2 * CONFIG.characterArt.baseRadius;
+  }
+  constrainBattlePan();
+  refreshCameraView();
+  $('viewToggle').textContent = focus ? '전체 보기' : '본진 확대';
+};
 function limitCameraZoom(zoom) {
   const spaceX = camera.locked ? Math.min(camera.x - WORLD.minX, WORLD.maxX - camera.x) : (WORLD.maxX - WORLD.minX) / 2;
   const spaceY = camera.locked ? Math.min(camera.y - WORLD.minY, WORLD.maxY - camera.y) : (WORLD.maxY - WORLD.minY) / 2;
@@ -1391,6 +1418,12 @@ function updateCamera(dt) {
   const delta = camera.targetZoom - camera.zoom;
   camera.zoom += Math.abs(delta) < 0.0005 ? delta : delta * -Math.expm1(-CAMERA.zoomResponse * dt);
   if (camera.locked) {
+    // 포인터 아래의 월드 지점이 보간 중에도 같은 화면 위치에 남도록 보정한다.
+    if (camera.anchor && previousZoom !== camera.zoom) {
+      const shift = 1 / previousZoom - 1 / camera.zoom;
+      camera.panX += (camera.anchor.x - VIEWPORT.width / 2) * shift;
+      camera.panY += (camera.anchor.y - VIEWPORT.height / 2) * shift;
+    }
     constrainBattlePan();
     if (camera.x !== previousX || camera.y !== previousY || camera.zoom !== previousZoom) refreshCameraView();
   } else if (camera.zoom !== previousZoom) moveCameraCenter(camera.x, camera.y);
@@ -1399,7 +1432,9 @@ if (!DEV_UI) field.addEventListener('wheel', event => {
   if (!camera.view) return;
   event.preventDefault();
   const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? field.clientHeight : 1;
+  camera.anchor = pointerScreen(event);
   camera.targetZoom = limitCameraZoom(camera.targetZoom * Math.exp(-event.deltaY * factor * CAMERA.wheelSensitivity));
+  $('viewToggle').textContent = camera.targetZoom === 1 ? '본진 확대' : '전체 보기';
 }, { passive: false });
 function hpBar(a, color, w = 22, dy = 16, h = 4) {
   ctx.fillStyle = '#000a'; ctx.fillRect(a.x - w / 2, a.y - dy, w, h);
@@ -1594,6 +1629,7 @@ function drawFort(x, y, w, h, color, label) {   // 성벽 모양 건물 (흉벽)
   if (label != null) { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, y - 1); }
 }
 function drawEffects(project, scale = 1, zoom = 1) {
+  const slashes = [];
   for (const flash of flashes) {
     let f = flash;
     if (project) {
@@ -1608,7 +1644,8 @@ function drawEffects(project, scale = 1, zoom = 1) {
       ctx.strokeStyle = `rgba(255,183,77,${a})`; ctx.lineWidth = 2; ctx.beginPath();
       ctx.ellipse(f.x2, f.y2, r, r * (project ? CAMERA.tilt : 1), 0, 0, Math.PI * 2); ctx.stroke();
       if (a > 0.6) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(f.x1 + (f.x2 - f.x1) * (1 - (a - 0.6) / 0.4), f.y1 + (f.y2 - f.y1) * (1 - (a - 0.6) / 0.4), 2.5, 0, 7); ctx.fill(); }
-    } else if (f.kind === 'warrior') {   // 베기
+    } else if (f.kind === 'warrior') {
+      if (project) { slashes.push(f); continue; }   // 쿼터뷰에서는 모델 위에 베기를 그린다.
       const ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1);
       ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(f.x1, f.y1, 12 * zoom, ang - 0.9, ang + 0.9); ctx.stroke();
     } else if (f.kind === 'sniper') {   // 밝은 선 + 맞은 점
@@ -1618,6 +1655,69 @@ function drawEffects(project, scale = 1, zoom = 1) {
       ctx.strokeStyle = f.color; ctx.globalAlpha = a; ctx.lineWidth = f.kind === 'boss' ? 4 : 1.5;
       ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); ctx.globalAlpha = 1;
     }
+  }
+  return slashes;
+}
+
+function drawSlashes(slashes, zoom) {
+  // 같은 곳에 여러 번 맞으면 가장 최근의 궤적만 남긴다.
+  const shown = [];
+  for (let i = slashes.length - 1; i >= 0; i--) {
+    const f = slashes[i];
+    if (shown.some(s => Math.hypot(s.x2 - f.x2, s.y2 - f.y2) < 12 * zoom)) continue;
+    shown.push(f);
+    const fade = f.t / f.t0, age = 1 - fade;
+    const dense = slashes.length >= 3;
+    const size = zoom * (dense ? 0.72 : 1);
+    ctx.save();
+    ctx.translate(f.x2, f.y2);
+    ctx.rotate(Math.atan2(f.y2 - f.y1, f.x2 - f.x1));
+    ctx.scale(size, size * (f.x2 < f.x1 ? -1 : 1));
+    ctx.globalAlpha = fade * (dense ? 0.72 : 1);
+
+    // 칼끝이 타격점을 지난 뒤 가느다란 잔상이 아래로 빠진다.
+    ctx.save();
+    ctx.translate(-14, 0);
+    ctx.rotate(age * 0.95);
+    const trail = ctx.createLinearGradient(0, -21, 0, 7);
+    trail.addColorStop(0, '#69dfff00');
+    trail.addColorStop(0.58, '#8deaffdc');
+    trail.addColorStop(1, '#ffffff');
+    ctx.fillStyle = trail;
+    ctx.beginPath();
+    ctx.moveTo(-5, -21);
+    ctx.bezierCurveTo(10, -20, 21, -5, 13, 10);
+    ctx.strokeStyle = '#efffff';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+    ctx.quadraticCurveTo(14, -11, -5, -21);
+    ctx.fill();
+    ctx.restore();
+
+    // 불꽃과 짧은 섬광은 타격점에 남기고, 난수 없이 기존 효과 수명에 맞춘다.
+    ctx.fillStyle = '#fff4be';
+    ctx.save();
+    ctx.scale(fade, fade);
+    ctx.beginPath();
+    for (let j = 0; j < 8; j++) {
+      const r = j % 2 ? 2 : 7;
+      ctx.lineTo(r * Math.cos(j * Math.PI / 4), r * Math.sin(j * Math.PI / 4));
+    }
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#ffce63';
+    for (const angle of dense ? [-0.7, 0.6] : [-1.1, -0.28, 0.65, 1.9]) {
+      ctx.save();
+      ctx.rotate(angle);
+      const x = 3 + 10 * age;
+      ctx.beginPath();
+      ctx.moveTo(x, -1);
+      ctx.lineTo(x + 7 * fade, 0);
+      ctx.lineTo(x, 1);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 }
 function polygon(paint, points, color) {
@@ -1696,10 +1796,11 @@ function drawTerrain(view) {
   }
 }
 
-function drawArenaFort({ x, y, hp, maxHp, ally }, zoom) {
+function drawArenaFort({ x, y, hp, maxHp, ally }, zoom, obscured) {
   const palette = ally ? ['#789b91', '#4e726d', '#345357', '#d5ad63'] : ['#a28b6d', '#785c52', '#573f3e', '#c07464'];
   const p = (dx, dy) => ({ x: dx, y: dy });
   ctx.save(); ctx.translate(x, y); ctx.scale(zoom, zoom);
+  if (obscured) ctx.globalAlpha = 0.48;
   drawShadow(0, -22, 27);
   polygon(ctx, [p(-28, -35), p(13, -21), p(13, 1), p(-28, -12)], palette[1]);
   polygon(ctx, [p(13, -21), p(34, -39), p(34, -17), p(13, 1)], palette[2]);
@@ -1710,6 +1811,35 @@ function drawArenaFort({ x, y, hp, maxHp, ally }, zoom) {
   polygon(ctx, [p(1, -64), p(21, -58), p(1, -51)], palette[3]);
   ctx.restore();
   hpBar({ x, y, hp, maxHp }, ally ? '#80d0b3' : '#ee9079', 52, 67 * zoom + 5, 5);
+}
+
+// 체력바는 모델 위에 따로 그린다. 선택·주요 유닛부터 자리를 잡고 겹치면 위로 피한다.
+function drawAllyBars(bars, zoom) {
+  const placed = [];
+  for (const { actor, r, focus, vital } of bars.sort((a, b) => b.priority - a.priority)) {
+    const danger = actor.hp < actor.maxHp * B.vital.below;
+    const w = Math.round((focus || vital ? 26 : 17) * Math.sqrt(zoom));
+    const h = focus || vital ? 5 : 3;
+    const x = Math.round(actor.x - w / 2);
+    const head = Math.round(actor.y - r * 3.6);
+    let y = Math.max(2, head);
+    while (placed.some(b => x < b.right && x + w > b.left && y < b.bottom && y + h > b.top)) y -= h + 3;
+    if (y < 2 || head - y > r * 2) continue;
+    placed.push({ left: x - 2, right: x + w + 2, top: y - (focus ? 11 : 2), bottom: y + h + 2 });
+    if (y < head) {
+      ctx.fillStyle = '#d7fff38c';
+      ctx.fillRect(Math.round(actor.x), y + h, 1, head - y);
+    }
+    ctx.fillStyle = focus ? '#ffe082' : '#0c2024';
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    hpBar({ ...actor, x: x + w / 2, y }, danger ? '#ff705b' : '#71ecc0', w, 0, h);
+    if (focus) {
+      polygon(ctx, [{ x: actor.x - 7, y: y - 11 }, { x: actor.x + 7, y: y - 11 },
+        { x: actor.x, y: y - 2 }], '#39260e');
+      polygon(ctx, [{ x: actor.x - 5, y: y - 10 }, { x: actor.x + 5, y: y - 10 },
+        { x: actor.x, y: y - 4 }], '#ffe082');
+    }
+  }
 }
 
 function drawArena() {
@@ -1744,15 +1874,22 @@ function drawArena() {
     const vx=Math.cos(angle),vy=Math.sin(angle);
     actors.push({...actor,...point,face:Math.atan2(view.b*vx+view.d*vy,view.a*vx+view.c*vy)});
   }
-  drawEffects(project, worldScale, zoom);
+  const slashes = drawEffects(project, worldScale, zoom);
   const now = performance.now(); clickMarks = clickMarks.filter(m => now - m.at < 500);
   for (const m of clickMarks) {   // 오른쪽 클릭 이동 목표: 줄어드는 초록 고리
     const q = project(m.x, m.y), f = 1 - (now - m.at) / 500;
     ctx.save(); ctx.strokeStyle = `rgba(124,252,0,${f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, 6 + 14 * f, 3 + 7 * f, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
-  const top = topGrade();
-  for (const actor of actors.sort((a, b) => a.y - b.y)) {
-    if (actor.fort) drawArenaFort(actor, zoom);
+  const top = topGrade(), bars = [];
+  const focusId = selected.length === 1 ? selected[0] : null;
+  // 건물 뒤에 아군이 있을 때만 건물을 먼저 그려 가림을 줄인다.
+  for (const fort of actors.filter(a => a.fort)) {
+    fort.obscured = actors.some(a => a.id && a.y <= fort.y && a.y > fort.y - 64 * zoom &&
+      Math.abs(a.x - fort.x) < 34 * zoom + arenaUnitRadius(a));
+  }
+  const depth = a => a.obscured ? -Infinity : a.id && a.id === focusId ? Infinity : a.y;
+  for (const actor of actors.sort((a, b) => depth(a) - depth(b))) {
+    if (actor.fort) drawArenaFort(actor, zoom, actor.obscured);
     else if (actor.boss) drawBoss({ ...actor, y: actor.y - 17 * zoom, body: (actor.final ? 31 : 24) * zoom });
     else if (!actor.id) drawEnemy({ ...actor, y: actor.y - 5 * zoom }, zoom);
     else {
@@ -1761,13 +1898,15 @@ function drawArena() {
       if (selected.includes(actor.id)) {   // 고른 유닛: 발밑 노란 고리
         ctx.save(); ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(actor.x, actor.y, r * 0.95, r * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
+      const focus = actor.id === focusId, vital = isVital(actor, top);
       drawUnitModel(ctx, actor, actor.x, y, r, actor.grade === LEGEND ? 11 : 0);
-      if (actor.hp < actor.maxHp || isVital(actor, top)) {
-        const color = actor.hp < actor.maxHp * B.vital.below ? '#ee826b' : '#87d4ac';
-        hpBar(actor, color, r * 1.8 / zoom, r * 4, 3);
+      if (focus || actor.hp < actor.maxHp || vital) {
+        bars.push({ actor, r, focus, vital, priority: focus ? 3 : vital ? 2 : 1 });
       }
     }
   }
+  drawSlashes(slashes, zoom);
+  drawAllyBars(bars, zoom);
 }
 
 function draw() {

@@ -12,8 +12,8 @@
     ],
     "skins": 1,
     "joints": 23,
-    "sha256": "3c120f83b34c0e78ee46a53fec453d9f62512d884870e983893c37a26251799c",
-    "bytes": 933628
+    "sha256": "b2f2a69fc790cee1b20aaae468e88f49db9f1b2958f37c13ef50931040d9bae2",
+    "bytes": 933352
   },
   "warriorV1": {
     "file": "warrior/warrior_animated.glb",
