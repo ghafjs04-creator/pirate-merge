@@ -2,9 +2,9 @@
 (() => {
   'use strict';
   const identity = () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
-  function multiply(a,b) {
-    const out=new Float32Array(16);
-    for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];
+  function multiply(a,b,out=new Float32Array(16),offset=0) {
+    // 결과 버퍼의 새 구간에 직접 누적해 기존 Float32 반올림 순서를 유지한다.
+    for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[offset+c*4+r]+=a[k*4+r]*b[c*4+k];
     return out;
   }
   function compose(t,q,s) {
@@ -29,7 +29,7 @@
     return a.map((x,i)=>(x*Math.sin((1-t)*angle)+b[i]*Math.sin(t*angle))/sin);
   }
   class GLTFModel {
-    constructor(encoded) {
+    constructor(encoded, indexed=false) {
       const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),view=new DataView(bytes.buffer);
       if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.length)throw Error('GLB 2.0 파일 구조를 확인해 주세요.');
       const size=view.getUint32(12,true);
@@ -51,8 +51,13 @@
         }
         cache.set(index,data);return data;
       };
+      // WebGL 1의 16비트 인덱스 범위를 넘는 모델은 기존 삼각형 배열을 사용한다.
+      const vertexCount=doc.meshes.reduce((sum,m)=>sum+m.primitives.reduce((n,p)=>
+        n+doc.accessors[p.attributes.POSITION].count,0),0);
+      this.indices=indexed && vertexCount<=65535 ? [] : null;
       this.meshes=doc.meshes.map(mesh=>{
         const data=[];
+        const elements=[];
         for(const primitive of mesh.primitives){
           if((primitive.mode??4)!==4||primitive.targets)throw Error('지원하지 않는 캐릭터 메시 형식이에요.');
           const positions=read(primitive.attributes.POSITION),normals=read(primitive.attributes.NORMAL);
@@ -61,12 +66,19 @@
           const color=material.baseColorFactor||[1,1,1,1];
           const joints=primitive.attributes.JOINTS_0==null?null:read(primitive.attributes.JOINTS_0);
           const weights=primitive.attributes.WEIGHTS_0==null?null:read(primitive.attributes.WEIGHTS_0);
-          for(const index of indices){const i=index*3,j=index*4;
+          if(this.indices){
+            const base=data.length/19;
+            for(const index of indices)elements.push(base+index);
+          }
+          const count=this.indices?positions.length/3:indices.length;
+          for(let k=0;k<count;k++){
+            const index=this.indices?k:indices[k],i=index*3,j=index*4;
             data.push(...positions.slice(i,i+3),...normals.slice(i,i+3),...color.slice(0,3),
               ...(joints?joints.slice(j,j+4):[0,0,0,0]),...(weights?weights.slice(j,j+4):[1,0,0,0]),
               material.metallicFactor??0,material.roughnessFactor??1);
           }
         }
+        if(this.indices)this.indices.push(new Uint16Array(elements));
         return new Float32Array(data);
       });
       this.animations=(doc.animations||[]).map(animation=>{
@@ -88,9 +100,19 @@
     pose(clip,time=0) {
       const poses=this.doc.nodes.map(n=>({t:n.translation||[0,0,0],q:n.rotation||[0,0,0,1],s:n.scale||[1,1,1]}));
       const animation=this.animations.find(a=>a.name===clip);
+      // 같은 시간 배열을 참조하는 관절은 키 구간을 공유한다.
+      let times, index;
       if(animation)for(const c of animation.channels){
         const t=Math.max(c.times[0],Math.min(time,c.times.at(-1)));
-        let index=0;while(index<c.times.length-2&&c.times[index+1]<t)index++;
+        if(times!==c.times){
+          times=c.times;
+          index=0;
+          let end=times.length-1;
+          while(end-index>1){
+            const mid=(index+end)>>1;
+            if(times[mid]<t)index=mid;else end=mid;
+          }
+        }
         const next=Math.min(index+1,c.times.length-1),cubic=c.interpolation==='CUBICSPLINE';
         const valueAt=(i,slot=1)=>c.values.slice((i*(cubic?3:1)+(cubic?slot:0))*c.width,(i*(cubic?3:1)+(cubic?slot:0)+1)*c.width);
         const a=valueAt(index),b=valueAt(next),span=c.times[next]-c.times[index];
@@ -119,7 +141,7 @@
         const node=this.doc.nodes[index],pose=poses[index];
         const matrix=multiply(parent,node.matrix||compose(pose.t,pose.q,pose.s));
         world[index]=matrix;
-        if(node.mesh!=null)result.push({mesh:node.mesh,index,matrix,normal:normalMatrix(matrix),skin:node.skin});
+        if(node.mesh!=null)result.push({mesh:node.mesh,index,matrix,normal:node.skin==null?normalMatrix(matrix):null,skin:node.skin});
         for(const child of node.children||[])visit(child,matrix);
       };
       for(const root of this.doc.scenes[this.doc.scene||0].nodes)visit(root,identity());
@@ -129,7 +151,7 @@
         // 스킨 정점은 jointWorld * inverseBind로 변환한다. 메시 TRS는 중복 적용하지 않는다.
         if(!palettes[item.skin]){
           const palette=new Float32Array(skin.joints.length*16);
-          skin.joints.forEach((joint,i)=>palette.set(multiply(world[joint],skin.inverse[i]),i*16));
+          skin.joints.forEach((joint,i)=>multiply(world[joint],skin.inverse[i],palette,i*16));
           palettes[item.skin]=palette;
         }
         item.joints=palettes[item.skin];

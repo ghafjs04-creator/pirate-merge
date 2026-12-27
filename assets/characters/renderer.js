@@ -66,57 +66,128 @@
       this.models = {};
       for (const role of roles) {
         if(!window.CharacterGLB[role])continue;
-        const scene=new GLTFModel(window.CharacterGLB[role]);
-        const meshes=scene.meshes.map(data=>{
-          const buffer=gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-          return {buffer,count:data.length/19};
-        });
-        this.models[role]={scene,meshes};
+        const scene=new GLTFModel(window.CharacterGLB[role],true);
+        // 한 모델의 정점은 그리는 순서대로 같은 버퍼에 올린다.
+        const buffer=gl.createBuffer(), meshes=[];
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,scene.meshes.reduce((n,m)=>n+m.byteLength,0),gl.STATIC_DRAW);
+        const elements=scene.indices && gl.createBuffer();
+        if(elements){
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,scene.indices.reduce((n,m)=>n+m.byteLength,0),gl.STATIC_DRAW);
+        }
+        let offset=0,first=0;
+        for(const node of scene.sample('Idle',0)){
+          if(meshes[node.mesh])continue;
+          const data=scene.meshes[node.mesh];
+          gl.bufferSubData(gl.ARRAY_BUFFER,offset,data);
+          let count=data.length/19;
+          if(elements){
+            const indices=scene.indices[node.mesh].map(i=>i+offset/76);
+            gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,first*2,indices);
+            count=indices.length;
+          }
+          meshes[node.mesh]={first,count};
+          first+=count;
+          offset+=data.byteLength;
+        }
+        this.models[role]={scene,meshes,buffer,elements};
       }
       this.cache = new Map();
       this.settings={poseFPS:30,directions:48,maxEntries:256,width:192,height:256};
       this.pixelBytes=0;
-      this.metrics={hits:0,misses:0,generatedMs:0,maxMissMs:0};
+      this.resetMetrics();
       gl.enable(gl.DEPTH_TEST);
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); this.lost=true; });
       canvas.addEventListener('webglcontextrestored', () => location.reload());
     }
-    render(role, yaw=0, elevation=0.51, zoom=1, clip='Idle', time=0, blend=null, widthFactor=1) {
+    render(role, yaw=0, elevation=0.51, zoom=1, clip='Idle', time=0, blend=null, widthFactor=1, tile=null) {
       if (this.lost) return;
       const gl=this.gl, model=this.models[role];
-      gl.viewport(0,0,this.canvas.width,this.canvas.height);
-      gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      const {width,height}=tile||this.canvas;
+      if(tile){
+        const y=this.canvas.height-tile.y-height;
+        gl.viewport(tile.x,y,width,height);
+        gl.scissor(tile.x,y,width,height);
+      }else{
+        gl.viewport(0,0,width,height);
+        gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      }
       gl.useProgram(this.program);
       gl.uniform2f(this.uniforms.rotation,Math.cos(yaw),Math.sin(yaw));
       gl.uniform1f(this.uniforms.elevation,elevation);
       gl.uniform1f(this.uniforms.scale,0.59*zoom*(model.scene.doc.extras?.renderScale??1));
-      gl.uniform1f(this.uniforms.aspect,this.canvas.width/this.canvas.height*widthFactor);
+      gl.uniform1f(this.uniforms.aspect,width/height*widthFactor);
       gl.uniform1f(this.uniforms.linearColors,model.scene.linearColors?1:0);
-      let lastPalette=null;
-      for(const node of model.scene.sample(clip,time,blend)) {
-        const mesh=model.meshes[node.mesh];
-        gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
-        for(let i=0;i<this.attributes.length;i++)
-          gl.vertexAttribPointer(this.attributes[i],attributeSizes[i],gl.FLOAT,false,76,attributeOffsets[i]*4);
-        gl.uniform1f(this.uniforms.skinned,node.joints?1:0);
-        if(node.joints && node.joints!==lastPalette){
-          gl.uniformMatrix4fv(this.uniforms['jointMatrices[0]'],false,node.joints);
-          lastPalette=node.joints;
+      gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);
+      if(model.elements)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.elements);
+      for(let i=0;i<this.attributes.length;i++)
+        gl.vertexAttribPointer(this.attributes[i],attributeSizes[i],gl.FLOAT,false,76,attributeOffsets[i]*4);
+      const nodes=model.scene.sample(clip,time,blend);
+      for(let i=0;i<nodes.length;i++) {
+        const node=nodes[i], mesh=model.meshes[node.mesh];
+        let count=mesh.count;
+        // gltf.js에서 같은 스킨의 메시에는 동일한 관절 행렬과 단위 변환을 준다.
+        while(node.joints && nodes[i+1]?.joints===node.joints){
+          const next=model.meshes[nodes[i+1].mesh];
+          if(next.first!==mesh.first+count)break;
+          count+=next.count;
+          i++;
         }
+        gl.uniform1f(this.uniforms.skinned,node.joints?1:0);
+        if(node.joints)gl.uniformMatrix4fv(this.uniforms['jointMatrices[0]'],false,node.joints);
         gl.uniformMatrix4fv(this.uniforms.nodeMatrix,false,node.matrix);
         gl.uniformMatrix3fv(this.uniforms.normalMatrix,false,node.normal);
-        gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+        if(model.elements)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,mesh.first*2);
+        else gl.drawArrays(gl.TRIANGLES,mesh.first,count);
       }
     }
     configure(options={}) {
       Object.assign(this.settings,options);this.clearSprites();this.resetMetrics();
     }
     clearSprites(){this.cache.clear();this.pixelBytes=0;}
-    resetMetrics(){this.metrics={hits:0,misses:0,generatedMs:0,maxMissMs:0};}
+    resetMetrics(){this.metrics={hits:0,misses:0,generatedMs:0,maxMissMs:0,batches:0,maxBatchMs:0};}
     stats(){const m=this.metrics;return {...m,hitRate:m.hits/(m.hits+m.misses||1),entries:this.cache.size,
       pixelBytes:this.pixelBytes};}
-    sprite(role, angle=0, clip='Idle', time=0, blend=null, displayHeight=Infinity) {
+    // 방향 전환 시 한꺼번에 필요한 자세를 같은 해상도끼리 모은다.
+    // 같은 캔버스를 WebGL로 그리고 2D로 읽는 전환을 줄인다.
+    flushSprites(jobs){
+      if(!jobs.length || this.lost)return;
+      const gl=this.gl;
+      // 기본 해상도 4×4 또는 확대 해상도 2×2. 캐시에는 원래 크기로 따로 저장한다.
+      const w=this.settings.width*2,h=this.settings.height*2;
+      if(this.canvas.width!==w)this.canvas.width=w;
+      if(this.canvas.height!==h)this.canvas.height=h;
+      gl.clearColor(0,0,0,0);
+      jobs.sort((a,b)=>a.width-b.width);
+      for(let i=0;i<jobs.length;){
+        const start=performance.now();
+        const {width,height}=jobs[i],cols=Math.floor(w/width),limit=i+cols*Math.floor(h/height);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.SCISSOR_TEST);
+        let j=i;
+        try{
+          for(;j<jobs.length && j<limit && jobs[j].width===width;j++){
+            const tile=jobs[j];
+            tile.x=(j-i)%cols*width;
+            tile.y=Math.floor((j-i)/cols)*height;
+            this.render(...tile.args,tile);
+          }
+        }finally{
+          gl.disable(gl.SCISSOR_TEST);
+        }
+        for(;i<j;i++){
+          const {image,x,y}=jobs[i],paint=image.getContext('2d');
+          paint.globalCompositeOperation='copy';
+          paint.drawImage(this.canvas,x,y,width,height,0,0,width,height);
+        }
+        const elapsed=performance.now()-start;
+        this.metrics.batches++;
+        this.metrics.generatedMs+=elapsed;
+        this.metrics.maxBatchMs=Math.max(this.metrics.maxBatchMs,elapsed);
+      }
+    }
+    sprite(role, angle=0, clip='Idle', time=0, blend=null, displayHeight=Infinity, jobs=null) {
       const {directions:steps,poseFPS,maxEntries}=this.settings;
       const divisor=displayHeight<=this.settings.height/2?2:1;
       const width=Math.ceil(this.settings.width/divisor),height=Math.ceil(this.settings.height/divisor);
@@ -124,17 +195,19 @@
       const animation=this.models[role].scene.animations.find(a=>a.name===clip);
       const frames=animation?Math.max(1,Math.ceil(animation.duration*poseFPS)):1;
       const frame=animation?Math.min(frames-1,Math.floor(Math.max(0,time)/animation.duration*frames)):0;
+      // 같은 캐시 구간이라도 판정 전의 준비 자세와 판정 직후의 발사 자세를 구분한다.
+      const sampleTime=animation?frame/frames*animation.duration:0;
+      const impact=clip==='Attack'?this.models[role].scene.doc.extras?.impactTime:0;
+      const atImpact=impact>sampleTime && time>=impact-1e-7;
       if(blend)blend={clip:blend.clip,time:Math.round(blend.time*poseFPS)/poseFPS,amount:Math.round(blend.amount*6)/6};
       if(blend?.amount>=1)blend=null;
-      const key=role+':'+divisor+':'+index+':'+clip+':'+frame+(blend?':'+blend.clip+':'+blend.time+':'+blend.amount:'');
+      const key=role+':'+divisor+':'+index+':'+clip+':'+(atImpact?'hit':frame)+(blend?':'+blend.clip+':'+blend.time+':'+blend.amount:'');
       if (!this.cache.has(key)) {
         const started=performance.now();this.metrics.misses++;
-        if(this.canvas.width!==width)this.canvas.width=width;
-        if(this.canvas.height!==height)this.canvas.height=height;
         const extras=this.models[role].scene.doc.extras;
         const heightFactor=extras?.spriteHeightFactor??1;
         const aspectFactor=(extras?.spriteWidthFactor??1)/heightFactor;
-        this.render(role,index/steps*Math.PI*2,CharacterRenderer.elevation,1/heightFactor,clip,animation?frame/frames*animation.duration:0,blend,aspectFactor);
+        const args=[role,index/steps*Math.PI*2,CharacterRenderer.elevation,1/heightFactor,clip,atImpact?impact:sampleTime,blend,aspectFactor];
         const budget=maxEntries*this.settings.width*this.settings.height*4,bytes=width*height*4;
         let image;
         while(this.cache.size && this.pixelBytes+bytes>budget){
@@ -144,11 +217,19 @@
           else evicted.width=evicted.height=0;
         }
         if(!image){image=document.createElement('canvas');image.width=width;image.height=height;}
-        const paint=image.getContext('2d');
-        paint.globalCompositeOperation='copy';
-        paint.drawImage(this.canvas,0,0);
+        if(jobs)jobs.push({image,width,height,args});
+        else{
+          if(this.canvas.width!==width)this.canvas.width=width;
+          if(this.canvas.height!==height)this.canvas.height=height;
+          this.render(...args);
+          const paint=image.getContext('2d');
+          paint.globalCompositeOperation='copy';
+          paint.drawImage(this.canvas,0,0);
+        }
         this.cache.set(key,image);this.pixelBytes+=bytes;
-        const elapsed=performance.now()-started;this.metrics.generatedMs+=elapsed;this.metrics.maxMissMs=Math.max(this.metrics.maxMissMs,elapsed);
+        const elapsed=performance.now()-started;
+        this.metrics.generatedMs+=elapsed;
+        if(!jobs)this.metrics.maxMissMs=Math.max(this.metrics.maxMissMs,elapsed);
       }else this.metrics.hits++;
       const result=this.cache.get(key);
       this.cache.delete(key);this.cache.set(key,result);

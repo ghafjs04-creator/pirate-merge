@@ -32,6 +32,7 @@
 휴대폰에서는 전장을 드래그해 시야를 옮기고 아군을 눌러 부대원 목록에서 찾을 수 있어요. 유닛을 원하는 위치로 보내는 이동 명령은 현재 PC에서만 쓸 수 있어요.
 
 한 명만 선택하면 머리 위에 금색 화살표와 체력바가 떠요. 건물이 아군을 가리면 반투명해져요.
+앞줄에 가려진 아군은 빈 공간에 작은 직업 표시가 떠요. 분홍 방패는 전사, 하늘색 화살은 저격수, 주황색 별은 광역이에요. 선택 표시와 체력바가 우선해요. [밀집 전투 화면 비교](docs/character-previews/crowd/comparison.mp4)
 
 ### 부대 만들기와 합성
 
@@ -102,10 +103,10 @@
 
 ### 3D 캐릭터
 
-- `assets/characters/preview.html`에서 실제 모델을 회전·확대할 수 있어요. 전사 동작을 Idle, Walk, Attack 중에서 선택할 수 있어요. WebGL을 지원하는 브라우저가 필요해요.
+- `assets/characters/preview.html`에서 전사·저격수·광역 V2를 회전·확대하고 Idle, Walk, Attack 동작을 선택할 수 있어요. WebGL을 지원하는 브라우저가 필요해요. [세 직업 전투 영상](docs/character-previews/ranged-motion/gameplay.mp4) · [저격수와 광역 원본 및 검수 기록](docs/ranged-motion.md)
 - 일반 게임에서 시민 뽑기로 전사를 얻으면 적과 싸울 때 검을 들어 베는 동작을 볼 수 있어요. 우클릭으로 보냈다가 '본진 복귀'를 누르면 전사가 돌아서서 기지로 걸어와요. 직업은 무작위예요. [게임 시작](index.html) · [동작별 GIF와 8방향 이동 영상](docs/character-previews/warrior-motion/review.html)
 - `index.html?artTest=1`에서 1/10/20/40명, 적 90명과 보스, 직업·등급·동작·지점·배율·캐시를 바꿔 볼 수 있어요. 이 화면은 렌더링 시험용으로 전투와 전적 저장을 진행하지 않아요.
-- 현재 플레이용 파일은 `assets/characters/warrior/warrior_motion.glb`예요. `python tools/characters/blender.py --script tools/characters/animate_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 재생성해요. Windows Chrome에서 `node tools/characters/preview_blockout.mjs --play`로 전사 동작을, `--motion`으로 방향·전투 재현·군집 성능을 검증해요. 이 도구는 현재 화면에서 숨겨진 총공격 명령도 사용해요. 기본 화면의 우클릭 이동과 본진 복귀는 직접 확인하세요. [원본, 재현 절차 및 검수 결과](docs/warrior-motion.md)
+- 전사 플레이용 파일은 `assets/characters/warrior/warrior_motion.glb`예요. `python tools/characters/blender.py --script tools/characters/animate_warrior.py`와 `python tools/characters/bundle_models.py` 순서로 재생성해요. Windows Chrome에서 `node tools/characters/preview_blockout.mjs --play`로 전사 동작을, `--motion`으로 방향·전투 재현·군집 성능을 검증해요. 이 도구는 현재 화면에서 숨겨진 총공격 명령도 사용해요. 기본 화면의 우클릭 이동과 본진 복귀는 직접 확인하세요. [원본, 재현 절차 및 검수 결과](docs/warrior-motion.md)
 - 원본 GLB를 교체한 뒤 `python tools/characters/bundle_models.py`를 실행하면 인게임용 `models.js`와 통계 `manifest.json`이 갱신돼요. `build_models.py`는 기존 절차적 시안을 생성하며 업로드된 전사 파일을 보존해요.
 - 레퍼런스 원본은 `references/characters/`, 검토 이미지와 적용 방식은 `docs/character-previews/`와 `docs/character-models.md`에 있어요.
 

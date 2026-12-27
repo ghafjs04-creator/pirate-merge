@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해적 키우기</title>
-<script src="assets/characters/models.js?v=warrior-motion"></script>
-<script src="assets/characters/gltf.js?v=warrior-motion"></script>
-<script src="assets/characters/renderer.js?v=warrior-motion"></script>
+<script src="assets/characters/models.js?v=ranged-motion"></script>
+<script src="assets/characters/gltf.js?v=crowd"></script>
+<script src="assets/characters/renderer.js?v=walk-batch"></script>
 <script>
 const DEV_UI = new URL(document.baseURI).searchParams.get('dev') === '1';
 document.documentElement.classList.toggle('simple', !DEV_UI);
@@ -1505,7 +1505,7 @@ function modelYaw(worldHeading,role,view=DEV_UI?null:camera.basis){
   const offset=characterRenderer.models[role].scene.doc.extras?.forwardYaw??0;
   return Math.atan2(x,y/CharacterRenderer.groundDepth)-offset;
 }
-function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false) {
+function prepareUnitModel(unit, radius, portrait, jobs) {
   if (!characterRenderer) return;
   let role = characterRole(unit.group);
   if(artLab?.legacy&&role==='warrior')role='warriorV1';
@@ -1517,16 +1517,23 @@ function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false) {
   const baseHeight=radius*4.9;
   const height=baseHeight*(framing?.spriteHeightFactor??1),width=baseHeight*.75*(framing?.spriteWidthFactor??1);
   const image = characterRenderer.sprite(role,angle,pose.clip,pose.time,pose.blend,
-    Math.max(height,width)*DPR);
+    Math.max(height,width)*DPR, jobs);
+  return { image, width, height, baseHeight, framing };
+}
+function drawUnitModel(paint, unit, x, y, radius, glow = 0, portrait = false, prepared = null) {
+  if (!characterRenderer) return;
+  const { image, width, height, baseHeight, framing } = prepared || prepareUnitModel(unit, radius, portrait);
   // 긴 장비를 포함하는 모델별 프레이밍에도 발바닥 원점을 지면에 맞춘다.
   const footY = y + radius * 0.72;
   const modelScale=framing?.renderScale??1;
   const anchorOffset=height*.5+baseHeight*Math.cos(CharacterRenderer.elevation)*1.32*.59*modelScale/2;
-  paint.save();
-  paint.shadowColor = CONFIG.grades[unit.grade - 1].color;
-  paint.shadowBlur = glow;
+  if (glow) {
+    paint.save();
+    paint.shadowColor = CONFIG.grades[unit.grade - 1].color;
+    paint.shadowBlur = glow;
+  }
   paint.drawImage(image, x-width/2, footY-anchorOffset, width, height);
-  paint.restore();
+  if (glow) paint.restore();
 }
 function renderRoster() {
   const list = $('rosterList');
@@ -1589,13 +1596,23 @@ function drawUnit(u) {
   }
   return r;
 }
+// 같은 가시 윤곽을 공유하고 위치·방향·크기만 바꾼다.
+const enemySpikes = new Path2D();
+for (let k = 0; k < 10; k++) {
+  const a = k * Math.PI / 5, r = k === 0 ? 1.6 : k % 2 ? 0.75 : 1;
+  enemySpikes.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+}
+enemySpikes.closePath();
 function drawEnemy(e, scale = 1) {
   if (e.boss) return drawBoss(e);
-  const r = (e.summoned ? 5 : 6) * scale, f = (DEV_UI?motionOf(e).heading:e.face) ?? Math.PI / 2, c = Math.cos(f), sn = Math.sin(f);
-  ctx.fillStyle = e.summoned ? '#8e44ad' : e.ranged ? '#ef6c00' : '#c62828'; ctx.beginPath();   // 원거리 적은 주황   // 앞이 뾰족한 가시 몸
-  for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, rr = k === 0 ? r * 1.6 : k % 2 ? r * 0.75 : r; ctx.lineTo(e.x + Math.cos(a) * rr * c - Math.sin(a) * rr * sn, e.y + Math.cos(a) * rr * sn + Math.sin(a) * rr * c); }
-  ctx.closePath(); ctx.fill(); ctx.strokeStyle = e.ranged ? '#ffb74d' : '#3a0000'; ctx.lineWidth = e.ranged ? 2 : 1; ctx.stroke();
-  if (e.ranged) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(e.x - c * r * 1.3, e.y - sn * r * 1.3, 2.2, 0, 7); ctx.fill(); }   // 원거리 적 표시
+  const r = (e.summoned ? 5 : 6) * scale, f = (DEV_UI?motionOf(e).heading:e.face) ?? Math.PI / 2;
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(f); ctx.scale(r, r);
+  ctx.fillStyle = e.summoned ? '#8e44ad' : e.ranged ? '#ef6c00' : '#c62828';
+  ctx.fill(enemySpikes);
+  ctx.strokeStyle = e.ranged ? '#ffb74d' : '#3a0000'; ctx.lineWidth = (e.ranged ? 2 : 1) / r;
+  ctx.stroke(enemySpikes);
+  if (e.ranged) { ctx.fillStyle = '#ffb74d'; ctx.beginPath(); ctx.arc(-1.3, 0, 2.2 / r, 0, 7); ctx.fill(); }
+  ctx.restore();
   if (e.hp < e.maxHp) hpBar(e, '#ff6b6b', 16, r + 7, 3);   // 다친 적만 체력바
 }
 function drawBoss(e) {
@@ -1628,7 +1645,7 @@ function drawFort(x, y, w, h, color, label) {   // 성벽 모양 건물 (흉벽)
   ctx.fillStyle = '#0006'; ctx.fillRect(x - w * 0.14, y + h / 2 - h * 0.4, w * 0.28, h * 0.4);   // 문
   if (label != null) { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, y - 1); }
 }
-function drawEffects(project, scale = 1, zoom = 1) {
+function drawEffects(project, scale = 1, zoom = 1, impacts = null) {
   const slashes = [];
   for (const flash of flashes) {
     let f = flash;
@@ -1639,6 +1656,7 @@ function drawEffects(project, scale = 1, zoom = 1) {
             y2: b.y + (fort ? VIEWPORT.fortOffset.y - 25 : -7) * zoom, r: flash.r * scale };
     }
     const a = f.t / (f.t0 || 0.12);
+    if (impacts && (f.kind === 'sniper' || (f.kind === 'splash' && a <= 0.6))) impacts.push(f);
     if (f.kind === 'splash') {   // 날아가는 탄 + 터지는 원
       const r = f.r * (1.1 - a * 0.6);
       ctx.strokeStyle = `rgba(255,183,77,${a})`; ctx.lineWidth = 2; ctx.beginPath();
@@ -1650,7 +1668,7 @@ function drawEffects(project, scale = 1, zoom = 1) {
       ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(f.x1, f.y1, 12 * zoom, ang - 0.9, ang + 0.9); ctx.stroke();
     } else if (f.kind === 'sniper') {   // 밝은 선 + 맞은 점
       ctx.strokeStyle = `rgba(128,222,234,${a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(f.x2, f.y2, 3, 0, 7); ctx.fill();
+      if (!impacts) { ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(f.x2, f.y2, 3, 0, 7); ctx.fill(); }
     } else {
       ctx.strokeStyle = f.color; ctx.globalAlpha = a; ctx.lineWidth = f.kind === 'boss' ? 4 : 1.5;
       ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); ctx.globalAlpha = 1;
@@ -1814,9 +1832,15 @@ function drawArenaFort({ x, y, hp, maxHp, ally }, zoom, obscured) {
 }
 
 // 체력바는 모델 위에 따로 그린다. 선택·주요 유닛부터 자리를 잡고 겹치면 위로 피한다.
+const roleMarks = {
+  warrior: new Path2D('M-4 -4 L0 -5 L4 -4 V0 Q4 3 0 5 Q-4 3 -4 0 Z'),
+  sniper: new Path2D('M-5 3 L1 -3 H-2 L-1 -5 H5 V1 L3 2 V-1 L-3 5 Z'),
+  splash: new Path2D('M0 -6 L2 -2 L5 0 L2 2 L0 6 L-2 2 L-5 0 L-2 -2 Z')
+};
 function drawAllyBars(bars, zoom) {
   const placed = [];
-  for (const { actor, r, focus, vital } of bars.sort((a, b) => b.priority - a.priority)) {
+  for (const { actor, r, focus, vital, covered } of bars.sort((a, b) => b.priority - a.priority)) {
+    if (!focus && !vital && actor.hp >= actor.maxHp) continue;
     const danger = actor.hp < actor.maxHp * B.vital.below;
     const w = Math.round((focus || vital ? 26 : 17) * Math.sqrt(zoom));
     const h = focus || vital ? 5 : 3;
@@ -1832,13 +1856,30 @@ function drawAllyBars(bars, zoom) {
     }
     ctx.fillStyle = focus ? '#ffe082' : '#0c2024';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    hpBar({ ...actor, x: x + w / 2, y }, danger ? '#ff705b' : '#71ecc0', w, 0, h);
+    hpBar({ hp:actor.hp, maxHp:actor.maxHp, x:x+w/2, y }, danger ? '#ff705b' : '#71ecc0', w, 0, h);
+    if (covered && !focus) {
+      ctx.fillStyle = CONFIG.groups[actor.group].color;
+      ctx.fillRect(x-2, y-1, 2, h+2);
+    }
     if (focus) {
       polygon(ctx, [{ x: actor.x - 7, y: y - 11 }, { x: actor.x + 7, y: y - 11 },
         { x: actor.x, y: y - 2 }], '#39260e');
       polygon(ctx, [{ x: actor.x - 5, y: y - 10 }, { x: actor.x + 5, y: y - 10 },
         { x: actor.x, y: y - 4 }], '#ffe082');
     }
+  }
+  // 앞줄에 가린 아군만 표시한다. 체력바와 선택 화살표가 항상 우선이다.
+  const size = Math.round(5 * Math.sqrt(zoom));
+  for (const { actor, r, covered } of bars) {
+    if (!covered) continue;
+    const x = Math.round(actor.x), y = Math.round(actor.y - r * 3.1) - size;
+    if (y < size || placed.some(b => x - size < b.right && x + size > b.left &&
+        y - size < b.bottom && y + size > b.top)) continue;
+    placed.push({ left:x-size-1, right:x+size+1, top:y-size-1, bottom:y+size+1 });
+    ctx.save(); ctx.translate(x,y); ctx.scale(size/6,size/6);
+    ctx.fillStyle = '#10202aec'; ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = CONFIG.groups[actor.group].color;
+    ctx.fill(roleMarks[actor.group]); ctx.restore();
   }
 }
 
@@ -1867,14 +1908,22 @@ function drawArena() {
   }
   for (const group of [units,enemies]) for(const actor of group) {
     const point = project(actor.x, actor.y);
-    const pad=actor.id?arenaUnitRadius(actor)*6:actor.boss?75*zoom:18*zoom;
+    const radius=actor.id?arenaUnitRadius(actor):0;
+    const pad=actor.id?radius*6:actor.boss?75*zoom:18*zoom;
     if(point.x < -pad || point.x>VIEWPORT.width+pad || point.y < -pad || point.y>VIEWPORT.height+pad)continue;
-    if(actor.id){actors.push({...actor,source:actor,...point});continue;}
+    // 화면 좌표만 따로 저장한다. 원본 유닛의 전투 좌표는 바꾸지 않는다.
+    if(actor.id){
+      actors.push({x:point.x,y:point.y,source:actor,radius,id:actor.id,grade:actor.grade,
+        hp:actor.hp,maxHp:actor.maxHp,group:actor.group});
+      continue;
+    }
     const angle = motionOf(actor).heading??actor.face??Math.atan2(fy,fx);
     const vx=Math.cos(angle),vy=Math.sin(angle);
-    actors.push({...actor,...point,face:Math.atan2(view.b*vx+view.d*vy,view.a*vx+view.c*vy)});
+    const face=Math.atan2(view.b*vx+view.d*vy,view.a*vx+view.c*vy);
+    if(actor.boss)actors.push({...actor,...point,face});
+    else actors.push({x:point.x,y:point.y,face,summoned:actor.summoned,ranged:actor.ranged,hp:actor.hp,maxHp:actor.maxHp});
   }
-  const slashes = drawEffects(project, worldScale, zoom);
+  const impacts = [], slashes = drawEffects(project, worldScale, zoom, impacts);
   const now = performance.now(); clickMarks = clickMarks.filter(m => now - m.at < 500);
   for (const m of clickMarks) {   // 오른쪽 클릭 이동 목표: 줄어드는 초록 고리
     const q = project(m.x, m.y), f = 1 - (now - m.at) / 500;
@@ -1885,27 +1934,59 @@ function drawArena() {
   // 건물 뒤에 아군이 있을 때만 건물을 먼저 그려 가림을 줄인다.
   for (const fort of actors.filter(a => a.fort)) {
     fort.obscured = actors.some(a => a.id && a.y <= fort.y && a.y > fort.y - 64 * zoom &&
-      Math.abs(a.x - fort.x) < 34 * zoom + arenaUnitRadius(a));
+      Math.abs(a.x - fort.x) < 34 * zoom + a.radius);
   }
   const depth = a => a.obscured ? -Infinity : a.id && a.id === focusId ? Infinity : a.y;
-  for (const actor of actors.sort((a, b) => depth(a) - depth(b))) {
+  actors.sort((a, b) => depth(a) - depth(b));
+  // 같은 프레임에서 먼저 준비한 이미지가 뒤쪽 요청에 밀려 재사용되지 않도록
+  // 전원이 최고 해상도여도 캐시에 들어갈 때만 일괄 처리한다.
+  if (characterRenderer && units.length >= 8 && units.length <= characterRenderer.settings.maxEntries) {
+    const jobs = [];
+    for (const actor of actors) if (actor.id) actor.model = prepareUnitModel(actor.source, actor.radius, false, jobs);
+    characterRenderer.flushSprites(jobs);
+  }
+  for (let i = 0; i < actors.length; i++) {
+    const actor = actors[i];
     if (actor.fort) drawArenaFort(actor, zoom, actor.obscured);
     else if (actor.boss) drawBoss({ ...actor, y: actor.y - 17 * zoom, body: (actor.final ? 31 : 24) * zoom });
-    else if (!actor.id) drawEnemy({ ...actor, y: actor.y - 5 * zoom }, zoom);
+    else if (!actor.id) {
+      actor.y -= 5 * zoom;
+      drawEnemy(actor, zoom);
+    }
     else {
-      const r = arenaUnitRadius(actor), y = actor.y - r * 0.72;
+      const r = actor.radius, y = actor.y - r * 0.72;
       drawShadow(actor.x, y, r);
       if (selected.includes(actor.id)) {   // 고른 유닛: 발밑 노란 고리
         ctx.save(); ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(actor.x, actor.y, r * 0.95, r * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
       const focus = actor.id === focusId, vital = isVital(actor, top);
-      drawUnitModel(ctx, actor, actor.x, y, r, actor.grade === LEGEND ? 11 : 0);
-      if (focus || actor.hp < actor.maxHp || vital) {
-        bars.push({ actor, r, focus, vital, priority: focus ? 3 : vital ? 2 : 1 });
+      drawUnitModel(ctx, actor.source, actor.x, y, r, actor.grade === LEGEND ? 11 : 0, false, actor.model);
+      let covered = false;
+      for (let j = i + 1; j < actors.length; j++) {
+        const front = actors[j];
+        if (!front.id) continue;
+        if (front.y - actor.y > 1.9 * r) break;
+        if (Math.abs(front.x - actor.x) < 1.1 * r) { covered = true; break; }
+      }
+      if (focus || actor.hp < actor.maxHp || vital || covered) {
+        bars.push({ actor, r, focus, vital, covered, priority: focus ? 3 : vital ? 2 : 1 });
       }
     }
   }
   drawSlashes(slashes, zoom);
+  // 궤적은 모델 뒤에 두고 탄착점만 위에 표시한다. 가까운 표식은 최신 것 하나만 남긴다.
+  const shown = [];
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const f = impacts[i];
+    if (shown.some(s => Math.hypot(f.x2-s.x2, f.y2-s.y2) < 10 * zoom)) continue;
+    shown.push(f);
+    ctx.save(); ctx.translate(f.x2, f.y2);
+    ctx.globalAlpha = f.t / f.t0 / (f.kind === 'splash' ? 0.6 : 1);
+    ctx.fillStyle = CONFIG.groups[f.kind].color;
+    ctx.fill(roleMarks.splash);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0,0,2,0,7); ctx.fill();
+    ctx.restore();
+  }
   drawAllyBars(bars, zoom);
 }
 
@@ -1983,19 +2064,30 @@ function isVital(u, top) {   // top = 지금 가진 최고 등급
 }
 const topGrade = () => units.reduce((m, u) => Math.max(m, u.grade), 0);
 function renderListHp() {   // 목록의 체력바만 매 프레임 갱신
+  if (!$('units').querySelector('.hp i')) return;
   const byId = new Map(units.map(u => [u.id, u]));
   for (const li of $('units').children) {
     const u = byId.get(+li.dataset.id), bar = li.querySelector('.hp i');
     if (!u || !bar) continue;
     const f = Math.max(0, u.hp / u.maxHp);
+    if (bar._fraction === f) continue;
+    bar._fraction = f;
     bar.style.width = `${f * 100}%`;
     bar.style.background = f < B.vital.below ? 'var(--danger)' : f < B.vital.reset ? '#ffb74d' : '#66bb6a';
   }
 }
 let lastMergeWhy = null;
+// 같은 값으로 텍스트 노드와 버튼 속성을 다시 만들면 전장 밖 패널도 매 프레임 갱신된다.
+function hudText(node, value) {
+  const text = String(value);
+  if (node.textContent !== text) node.textContent = text;
+}
+function hudDisabled(button, value) {
+  if (button.disabled !== value) button.disabled = value;
+}
 function renderHud() {
-  $('mineral').textContent = Math.floor(mineral);
-  $('buy').disabled = artLab.enabled || mineral < CONFIG.citizenCost || !canSpawn();
+  hudText($('mineral'), Math.floor(mineral));
+  hudDisabled($('buy'), artLab.enabled || mineral < CONFIG.citizenCost || !canSpawn());
   renderListHp();
   { const a = autoSortie(), o = $('sortie').options[0], txt = `자동 (${gradeName(a)} 이상)`;   // 자동 출전 기준 표시, 바뀌면 전선일 때 알림
     const m = auto.upTo ? 0 : sortieMin() - 1, mo = $('autoUpTo').options[0], mt = m ? `자동 (${gradeName(m)})` : '자동 (없음)';
@@ -2004,35 +2096,35 @@ function renderHud() {
   { let prev = null;   // 전선 버튼: 지금 지점에서 실제 보상 배율·회복 (보스 영역 때문에 뒤 단계가 앞 단계와 같은 자리로 잘리면 끔)
     document.querySelectorAll('button.front').forEach(b => { const lv = +b.dataset.lv, p = frontPoint(lv), m = p.mul.toFixed(1), same = prev === m;
       const txt = same ? `전선 ${lv + 1} (이 지점은 여기까지)` : `전선 ${lv + 1} · 보상 ×${m} · 회복 ${Math.round(regenAt(p) * 100)}%`;
-      if (b.textContent !== txt) b.textContent = txt; b.disabled = same && !(mode === 'front' && frontLv === lv); prev = m; }); }
+      if (b.textContent !== txt) b.textContent = txt; hudDisabled(b, same && !(mode === 'front' && frontLv === lv)); prev = m; }); }
   const active = buildings[stage], boss = enemies.find(e => e.boss && e.stage === stage);
-  $('buy5').disabled = $('buy').disabled;
-  $('pop').textContent = `${units.length}/${popCap()}`;
+  hudDisabled($('buy5'), $('buy').disabled);
+  hudText($('pop'), `${units.length}/${popCap()}`);
   const pair = selected.map(id => units.find(u => u.id === id)).filter(Boolean);
   const why = pair.length === 2 ? mergeBlock(...pair) : null;
-  $('merge').disabled = pair.length !== 2 || !!why || state !== 'play';
+  hudDisabled($('merge'), pair.length !== 2 || !!why || state !== 'play');
   if (why !== lastMergeWhy) { lastMergeWhy = why; renderMergePreview(); }   // 유닛이 본진을 드나들면 안내문도 바뀜
-  $('fire').disabled = !pair.length || state !== 'play';
-  if (performance.now() - fireArmedAt > 3000) $('fire').textContent = pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고';
-  $('stage').textContent = stage < FINAL ? `${stage + 1}/${FINAL}${run && run.stageTraits[stage].name !== '없음' ? ` · ${run.stageTraits[stage].name}` : ''}` : '최종 보스';
-  $('bhp').textContent = active ? `${Math.round(active.hp / active.maxHp * 100)}%` : '-';
-  $('boss').textContent = boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%${boss.marching ? ' · 진격 중!' : boss.marchAt != null ? ` · ${Math.max(0, Math.ceil(boss.marchAt - playTime))}초 뒤 출발` : ''}` : (run ? '처치' : '-');
-  $('basehp').textContent = base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨';
-  $('kills').textContent = kills;
+  hudDisabled($('fire'), !pair.length || state !== 'play');
+  if (performance.now() - fireArmedAt > 3000) hudText($('fire'), pair.length ? `선택 해고 (+${Math.floor(pair.reduce((s, u) => s + refundOf(u), 0))})` : '선택 해고');
+  hudText($('stage'), stage < FINAL ? `${stage + 1}/${FINAL}${run && run.stageTraits[stage].name !== '없음' ? ` · ${run.stageTraits[stage].name}` : ''}` : '최종 보스');
+  hudText($('bhp'), active ? `${Math.round(active.hp / active.maxHp * 100)}%` : '-');
+  hudText($('boss'), boss ? `${boss.trait.name} · ${Math.round(boss.hp / boss.maxHp * 100)}%${boss.marching ? ' · 진격 중!' : boss.marchAt != null ? ` · ${Math.max(0, Math.ceil(boss.marchAt - playTime))}초 뒤 출발` : ''}` : (run ? '처치' : '-'));
+  hudText($('basehp'), base.hp > 0 ? `${Math.ceil(base.hp)}/${base.maxHp}` : '파괴됨');
+  hudText($('kills'), kills);
   { const a = stage < FINAL ? advanceValue() : null;
     const it = stage < FINAL ? interestValue() : null;
-    $('power').textContent = a ? `${a.n} / ${curStage().count}${a.n ? ` · 보스 잡으면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'; }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
+    hudText($('power'), a ? `${a.n} / ${curStage().count}${a.n ? ` · 보스 잡으면 +${Math.round(a.pay)}` : ''} · 이자 +${it.pay} (최대 ${it.cap})` : '-'); }   // 아직 안 나온 적 + 살아 있는 적 (소환된 졸개는 한도와 무관해 빼고 셈: 넣으면 소환사 보스 앞에서 소탕 알림이 영영 안 뜸)
   if (!$('incomeStats').hidden) renderIncome();
   { const tg = potionTargets(), pc = tg.reduce((sum, u) => sum + healCost(u), 0), nSel = units.filter(u => selected.includes(u.id)).length;
-    $('potion').textContent = `${nSel ? '고른 유닛' : '다친 유닛'} 회복 (${Math.ceil(pc)})`;
-    $('potion').disabled = !tg.length || mineral < Math.min(...tg.map(healCost)) || state !== 'play'; }
+    hudText($('potion'), `${nSel ? '고른 유닛' : '다친 유닛'} 회복 (${Math.ceil(pc)})`);
+    hudDisabled($('potion'), !tg.length || mineral < Math.min(...tg.map(healCost)) || state !== 'play'); }
   for (const b of $('ups').querySelectorAll('button')) {
     const lv = levels[b.dataset.g][b.dataset.k], max = lv >= CONFIG.upgrades.maxLevel;
     const c = upCostOf(b.dataset.g, b.dataset.k);
-    b.textContent = `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${c})`}`;
-    b.disabled = max || mineral < c || state !== 'play';
+    hudText(b, `${b.dataset.k === 'atk' ? '공격' : '방어'} Lv${lv}${max ? ' MAX' : ` (${c})`}`);
+    hudDisabled(b, max || mineral < c || state !== 'play');
   }
-  for (const d of $('ups').querySelectorAll('[data-fx]')) d.textContent = upFxText(d.dataset.fx);
+  for (const d of $('ups').querySelectorAll('[data-fx]')) hudText(d, upFxText(d.dataset.fx));
 }
 
 function renderList() {

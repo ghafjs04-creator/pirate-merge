@@ -2,6 +2,12 @@
 
 일반 게임에서 전사를 선택하고 우클릭으로 이동시킨 뒤 **본진 복귀**를 누르면 방향 전환과 보행을 볼 수 있다. 본진 앞에 적이 접근하면 검으로 공격한다. [게임 시작](../index.html) · [모델 회전·확대](../assets/characters/preview.html) · [이전 동작 검수 화면](character-previews/warrior-motion/review.html)
 
+## 2026-12-22 재질과 장비 마감
+
+`animate_warrior.py`의 `refine_surfaces()`가 기존 `warrior_game.blend`를 연 뒤 플레이용 사본에만 마감을 적용한다. 대검 양쪽에 좁은 능선을 내고, 버클과 가드의 모서리를 깎고, 방패 테두리에 황동 리벳 11개를 추가했다. 아래의 첫 제작 기록과 보행·공격 비교 영상은 마감 전 자료다.
+
+[정면 사선 비교](character-previews/warrior-motion/steel-front.png) · [검을 든 자세](character-previews/warrior-motion/steel-sword.png) · [게임 화면 비교](character-previews/warrior-motion/steel-game.png)
+
 ## 2026-12-21 보행과 공격 보정
 
 [변경 전후 비교 영상](character-previews/warrior-motion/weight-comparison.mp4)은 같은 각도와 시각에 두 GLB를 게임의 WebGL 렌더러로 그렸다. 왼쪽은 변경 전, 오른쪽은 변경 후다. 보행과 두 방향의 공격을 원본 속도로 반복한다. 아래의 기존 GIF와 군집 성능 자료는 보정 전 기록이다.

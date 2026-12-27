@@ -3,6 +3,7 @@ import math
 import sys
 from pathlib import Path
 import bpy
+import bmesh
 from mathutils import Vector, Quaternion, Euler
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -41,6 +42,72 @@ def keypose(p):
         db=(convert(hi[j])-x)*(span/(hi[0]-a[0])) if i+2<len(keys) else y*0
         return x*(2*t**3-3*t*t+1)+da*(t**3-2*t*t+t)+y*(-2*t**3+3*t*t)+db*(t**3-t*t)
     return cubic(1,V),cubic(2,V).normalized(),cubic(3,float),cubic(4,float)
+
+
+def refine_surfaces():
+    # 원본 리그와 소켓은 그대로 두고 플레이용 사본의 면과 재질만 다듬는다.
+    metals={'검날':('899FB8',.82,.32),'검날 빛면':('E2F5FF',.72,.23),
+            '검날 옆면':('465E79',.8,.38),'금속':('DB9941',.78,.34),
+            '문장':('FFBF51',.72,.29),'방패 테두리':('F0D6A2',.46,.4)}
+    colors={'방패':'9F2725','가죽':'48251D','가죽 가장자리':'955332',
+            '튜닉':'9D3826','튜닉 접힘':'B55032','부츠':'4D2D24','밑창':'301F1B',
+            '털가죽':'FFF0CF','털 안쪽':'B6815D','수염':'58301F','수염 면':'844528'}
+    for name,(hex_color,metal,rough) in {**{k:(v,0,.85) for k,v in colors.items()},**metals}.items():
+        mat=bpy.data.materials[name]
+        rgb=[int(hex_color[i:i+2],16)/255 for i in (0,2,4)]
+        mat.diffuse_color=(*[((v+.055)/1.055)**2.4 for v in rgb],1)
+        inputs=mat.node_tree.nodes['Principled BSDF'].inputs
+        inputs['Base Color'].default_value=mat.diffuse_color
+        inputs['Metallic'].default_value=metal
+        inputs['Roughness'].default_value=rough
+
+    for obj in bpy.context.scene.objects:
+        if obj.name.startswith('눈두덩 아래'):
+            obj.data.materials[0]=bpy.data.materials['수염']
+        if '버클' in obj.name or obj.name=='각면 금빛 가드':
+            bm=bmesh.new()
+            bm.from_mesh(obj.data)
+            bmesh.ops.bevel(bm,geom=list(bm.edges),offset=UNIT*(1.6 if '버클' in obj.name else 3),
+                            segments=1,affect='EDGES',clamp_overlap=True)
+            bm.to_mesh(obj.data)
+            bm.free()
+
+    blade=bpy.data.objects['넓은 단면과 각진 홈을 가진 대검'].data
+    bm=bmesh.new()
+    bm.from_mesh(blade)
+    sections=list(bm.verts)
+    # 여섯 꼭짓점 단면의 양쪽에 좁은 연마면을 내고 끝으로 갈수록 모은다.
+    for ridge,edge in [(1,2),(4,5)]:
+        prev=None
+        for i in range(0,len(blade.vertices),6):
+            a,b=sections[i+ridge],sections[i+edge]
+            _,v=bmesh.utils.edge_split(bm.edges.get((a,b)),a,.23)
+            v.co.y+=(-1 if ridge==1 else 1)*UNIT*min(2,(a.co-b.co).length/UNIT*.08)
+            if prev:
+                face=next(f for f in v.link_faces if prev in f.verts)
+                bmesh.utils.face_split(face,prev,v)
+                next(f for f in v.link_faces if prev in f.verts and a in f.verts).material_index=2
+            prev=v
+    bm.to_mesh(blade)
+    bm.free()
+
+    shield=bpy.data.objects['상아색 테두리와 굽은 붉은 방패판'].data
+    shield.materials.append(bpy.data.materials['금속'])
+    bm=bmesh.new()
+    bm.from_mesh(shield)
+    weights=bm.verts.layers.deform.active
+    rim=list(bm.verts)
+    normal=V((.6614,-.75,0)).normalized()
+    # 방패 테두리의 각 모서리에 낮은 황동 리벳을 박고 왼손 가중치를 복사한다.
+    for a,b in zip(rim[22:33],rim[33:44]):
+        center=(a.co+b.co)*.5
+        cap=bmesh.ops.create_icosphere(bm,subdivisions=1,radius=4.8*UNIT)['verts']
+        for v in cap:
+            v.co+=center-normal*(.35*v.co.dot(normal))
+            for group,w in a[weights].items():v[weights][group]=w
+            for f in v.link_faces:f.material_index=len(shield.materials)-1
+    bm.to_mesh(shield)
+    bm.free()
 
 
 def add_secondary(rig,meshes):
@@ -188,6 +255,7 @@ groups={'본체':[],'검':[],'방패':[]}
 for obj in scene.objects:
     if obj.type=='MESH':
         groups[{'05':'검','06':'방패'}.get(obj.users_collection[0].name[:2],'본체')].append(obj)
+refine_surfaces()
 add_secondary(rig,groups['본체'])
 scene.render.fps=50;scene.frame_start=0;scene.frame_end=140
 animation=rig.animation_data_create()
