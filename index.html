@@ -286,6 +286,135 @@ applyStatGrowth();
   .preTraits li { background: var(--panel); border-radius: 8px; padding: 4px 8px; font-size: 13px; }
   .preTraits small { color: var(--muted); }
   .cards button.on { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+  /* 보상 카드와 전설 기능 선택은 같은 카드 틀을 쓴다. */
+  :is(#pick,#legendPick,#shop) {
+    background: radial-gradient(ellipse at 50% 42%, #19404aec, #061520f5 84%);
+    gap: 10px;
+  }
+  :is(#pick,#legendPick,#shop) h1 { font-size: clamp(34px, 4.5vw, 60px); color: #ffe1a0; text-shadow: 0 2px #98572b, 0 5px #091924; }
+  :is(#pick,#legendPick,#shop) p { font-size: 17px; color: #d0e9e7; }
+  #pick:not([hidden]) ~ #toast { pointer-events: none; width: max-content; }
+  .crest {
+    width: min(360px, 76%); color: var(--metal,#ffda90); font-size: 19px; line-height: 1;
+    background: linear-gradient(90deg, transparent, #caa461 41%, transparent 41% 59%, #caa461 59%, transparent) center/100% 1px no-repeat;
+  }
+  :is(#cards,#legendCards) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: min(876px,100%); gap: clamp(12px,2vw,26px); margin: 28px 0; }
+  :is(#cards,#legendCards) button {
+    --gem: #89e4d0;
+    position: relative; width: 100%; padding: 26px 16px 36px; gap: 12px;
+    grid-template-rows: auto auto 1fr; justify-items: center; text-align: center; word-break: keep-all;
+    border-radius: 10px; border: 2px solid #ad8a52; color: #ffdfa0;
+    background: linear-gradient(165deg,#254651,#0f2331 70%); box-shadow: 0 6px #081923,0 15px 24px #04121988;
+    transition: transform .16s, border-color .16s, box-shadow .16s;
+    animation: dealCard .32s ease-out backwards;
+  }
+  :is(#cards,#legendCards) button:nth-child(2) { animation-delay: .055s; }
+  :is(#cards,#legendCards) button:nth-child(3) { animation-delay: .11s; }
+  :is(#cards,#legendCards) button::before { content: ""; position: absolute; inset: 6px; border: 1px solid #dfbb774d; border-radius: 5px; pointer-events: none; }
+  :is(#cards,#legendCards) button::after {
+    content: ""; position: absolute; bottom: -6px; left: calc(50% - 6px); width: 12px; height: 12px;
+    transform: rotate(45deg); background: var(--gem); border: 2px solid #ffe0a0; box-shadow: inset 0 0 0 2px #224450;
+  }
+  :is(#cards,#legendCards) button:is(:hover,:focus-visible) {
+    transform: translateY(-8px); border-color: #ffe5a9;
+    box-shadow: inset 0 0 26px #ffc56520, 0 0 22px #ffd78744, 0 10px 18px #061520;
+  }
+  :is(#cards,#legendCards) button:active { transform: scale(.98); }
+  :is(#cards,#legendCards) b { font-size: 23px; letter-spacing: -.03em; }
+  :is(#cards,#legendCards) small { color: #daebef; line-height: 1.55; font-size: 16px; max-width: 13em; }
+  .cardArt {
+    position: relative; display: grid; place-items: center; width: min(100%,174px); aspect-ratio: 1;
+    background: radial-gradient(circle, color-mix(in srgb,var(--gem) 30%,transparent), transparent 70%);
+  }
+  .cardArt::before, .cardArt::after { content: ""; position: absolute; inset: 16%; border: 1px solid var(--gem); transform: rotate(45deg); opacity: .48; }
+  .cardArt::after { inset: 21%; border-width: 3px; opacity: .18; }
+  .cardArt > * { position: relative; z-index: 1; width: 83%; filter: drop-shadow(0 6px 5px #04182788); }
+  .cardArt canvas { width: 100%; }
+  #pickedCard {
+    position: fixed; left: 50%; top: 29%; z-index: 3; pointer-events: none; opacity: 0;
+    background: #102936f5; color: #ffdc91; font-size: 17px; font-weight: bold; padding: 9px 24px;
+    border-block: 1px solid #e1b76e; white-space: nowrap;
+  }
+  #pickedCard.show { animation: pickedCard .8s ease-out; }
+  @keyframes pickedCard {
+    0% { transform: translate(-50%,10px); }
+    16%,70% { opacity: 1; transform: translate(-50%,0); }
+    100% { transform: translate(-50%,-12px); }
+  }
+  @keyframes dealCard { from { opacity: .25; transform: translateY(20px) scale(.95); } }
+  @media (max-height: 680px) {
+    #pick { padding-top: 56px; }
+    #pick:not([hidden]) ~ #toast { top: 5px; bottom: auto; padding: 6px 10px; font-size: 13px; }
+  }
+  @media (max-width: 700px) {
+    :is(#cards,#legendCards) { grid-template-columns: 1fr; width: min(410px,100%); margin: 12px 0; }
+    :is(#cards,#legendCards) button { text-align: left; grid-template-columns: 28% 1fr; grid-template-rows: 1fr 1fr; padding: 12px; gap: 2px 12px; justify-items: start; }
+    :is(#cards,#legendCards) .cardArt { grid-row: 1/3; align-self: center; }
+    :is(#cards,#legendCards) b { font-size: 18px; align-self: end; }
+    :is(#cards,#legendCards) small { font-size: 14px; }
+    :is(#cards,#legendCards) button:is(:hover,:focus-visible) { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(#cards,#legendCards) button, #pickedCard.show { animation: none; transition: none; }
+    :is(#cards,#legendCards) button:is(:hover,:focus-visible,:active) { transform: none; }
+  }
+  #legendPick, #shop { z-index: 6; }
+  #legendPick .crest { width: min(500px,90%); }
+  #legendPick .crest svg { width: 60px; vertical-align: middle; }
+  #legendCards b span { display: block; font-size: 15px; margin-bottom: 3px; color: var(--gem); }
+  #legendCards small { font-size: 15px; max-width: none; text-wrap: balance; }
+  #legendCards button { background: radial-gradient(ellipse at top, #36525a, #102331 70%); }
+  #legendCards .cardArt canvas { filter: drop-shadow(0 0 9px #ffd27466); }
+  #shop h1 { font-size: clamp(30px,4vw,46px); }
+  .forge {
+    flex: none; width: min(720px,100%); padding: 26px 30px; border-radius: 12px; border: 2px solid #b29965;
+    background: linear-gradient(145deg,#1c4148,#0c1c28); box-shadow: 0 22px 70px #030e1899;
+  }
+  .forge .crest { margin: 0 auto 7px; }
+  .forgeHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 14px; }
+  #shop #shopNow { text-align: left; font-size: 15px; word-break: keep-all; }
+  #shopFunds { font-size: 16px; color: #97e5ff; white-space: nowrap; }
+  #shopItems { display: grid; gap: 10px; }
+  #shopItems button {
+    display: grid; grid-template-columns: 76px 1fr 114px; gap: 16px; align-items: center;
+    padding: 14px 18px; border: 1px solid #55757a; border-radius: 7px;
+    background: linear-gradient(110deg,#244450,#112530); text-align: left; color: #edf6f2;
+  }
+  #shopItems button:enabled:hover { border-color: #ffde96; background: #244450; }
+  #shopItems button:disabled { opacity: 1; cursor: default; }
+  #shopItems b { color: #ffe1a0; font-size: 20px; }
+  #shopItems small { color: #bdd4d9; font-size: 14px; word-break: keep-all; line-height: 1.5; }
+  #shopItems .upgrade { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .upgrade .effect { font-size: 14px; color: #94ead0; width: 100%; }
+  .upgrade .meter { display: flex; gap: 4px; flex: 1; min-width: 64px; max-width: 110px; }
+  .meter i { flex: 1; height: 7px; border-radius: 2px; background: #091b26; }
+  .meter .filled { background: linear-gradient(#ffecae,#e9a746); }
+  .price { padding: 10px 3px; border-radius: 5px; background: #153e46; border: 1px solid #5ca99e; text-align: center; color: #adeeff; font-size: 17px; font-weight: bold; }
+  #shopItems .price small { display: block; font-size: 13px; color: #b2eadb; }
+  #shopItems :disabled .price { background: #0c1e28; border-color: #415963; color: #c1ced3; }
+  #shopItems :disabled .price small { color: #ffbd99; }
+  #shop #shopClose { width: 100%; margin-top: 18px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .upgraded .meter .latest, .upgraded .cardArt { animation: forgeGlow .42s ease-out; }
+    @keyframes forgeGlow { 35% { filter: brightness(1.55) drop-shadow(0 0 6px #ffda77); transform: scale(1.09); } }
+  }
+  @media (max-width: 700px) {
+    #legendPick .crest svg { width: 42px; }
+    #legendPick p { font-size: 14px; }
+    #legendCards button { grid-template-rows: auto auto; }
+    #legendCards b span { display: inline; margin-right: 6px; font-size: 13px; }
+    #legendCards small { font-size: 13px; text-wrap: wrap; }
+    #shop { padding: 8px; }
+    .forge { padding: 16px 9px; }
+    .forgeHead { margin: 12px 2px; }
+    #shop #shopNow, #shopFunds { font-size: 13px; }
+    #shopItems button { grid-template-columns: 15% 1fr 72px; padding: 11px 6px; gap: 7px; }
+    #shopItems b { font-size: 17px; }
+    #shopItems small, .upgrade .effect { font-size: 12px; }
+    #shopItems .upgrade { gap: 5px 8px; }
+    .upgrade .meter { flex-basis: 100%; }
+    .price { font-size: 14px; }
+  }
   .overlay button.sub { background: #333845; }
   .cons { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; }
   .cons label { background: var(--panel); padding: 8px 12px; border-radius: 8px; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
@@ -366,7 +495,8 @@ applyStatGrowth();
   .simple .auto-toggle { cursor: pointer; }
   .simple section:not(#fieldBox):not(#roster) { background: #17242b; border: 1px solid #30434a; border-radius: 12px; }
   .roster-member { cursor: pointer; border: 2px solid transparent; }
-  .roster-member.sel { border-color: #ffda81; background: #363329; }
+  .roster-member.sel { border-color: #ffda81; background: linear-gradient(#354542,#193c40); }
+  .roster-member.sel::after { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; background: #ffe095; border: 1px solid #6d4921; transform: rotate(45deg); }
   .simple #autoOn { width: 17px; height: 17px; margin: 0 5px 0 0; accent-color: #f1c476; }
   #roster { grid-area: roster; background: #17242b; border: 1px solid #30434a; border-radius: 12px; }
   #roster[hidden], #bossProgress[hidden] { display: none; }
@@ -399,7 +529,17 @@ applyStatGrowth();
   .col { display: contents; }   /* 넓은 화면이 아니면 묶음 없이 예전 배치 */
   .simple #unitBox .hint { display: none; }   /* 조작 안내는 '? 조작법'에 마우스를 올리면 */
   #helpChip { font-size: 12px; font-weight: 400; margin-left: 6px; white-space: nowrap; }
-  #selBox { position: absolute; border: 1px solid #7cfc00; background: #7cfc0022; pointer-events: none; }
+  #selBox {
+    position: absolute; border: 1px solid #8ffff0; background: #42dfc01c; pointer-events: none;
+    box-shadow: 0 0 0 1px #0b282eaa, inset 0 0 14px #6cf3de36;
+  }
+  #selBox::before, #selBox::after {
+    content: ""; position: absolute; inset: -2px; border: 3px solid #ffdc8c;
+    clip-path: polygon(0 0, 100% 0, 100% 10px, 0 10px);
+    mask: linear-gradient(90deg, black 10px, transparent 10px calc(100% - 10px), black calc(100% - 10px));
+  }
+  #selBox::after { transform: rotate(180deg); }
+  #selBox span { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); white-space: nowrap; color: #ffe4a5; font-weight: bold; font-size: 13px; background: #0a212deb; border: 1px solid #bca268; border-radius: 4px; padding: 3px 9px; }
   #stageInfo {   /* 지금 지점의 특성: 전장 왼쪽 위에 항상 */
     position: absolute; left: clamp(5px, 2vw, 14px); top: clamp(5px, 2vw, 14px); max-width: min(440px, 70%);
     padding: 6px 10px; color: #f5e9cd;
@@ -443,10 +583,6 @@ applyStatGrowth();
   .boss-token[aria-current]::before { background: linear-gradient(115deg,#ffe7a9 50%,#f4b954 51%); }
   .boss-token:last-child::before {
     clip-path: polygon(0 4%, 25% 24%, 50% 0, 75% 24%, 100% 4%, 89% 75%, 50% 100%, 11% 75%);
-  }
-  .simple #start, .simple #over {
-    background: radial-gradient(ellipse at 50% 45%, #203c40 0, #14252b 45%, #0b141a 85%);
-    gap: 26px;
   }
   .simple .overlay h1 { color: #f6e3ba; font-size: clamp(42px, 9vw, 80px); line-height: 1.12; }
   .simple #go, .simple #restart {
@@ -510,6 +646,159 @@ applyStatGrowth();
     #stageInfo { font-size: 12px; padding: 4px 7px; } #stageInfo .t { font-size: 13px; } #stageInfo small { display: none; }   /* 좁은 화면: 이름만 (효과는 이번 판 정보에) */
     #rosterList { max-height: 180px; }
   }
+  #start {
+    padding: 0; gap: 0; flex-direction: row; align-items: stretch;
+    background: #10212b; color: #ecf2eb; text-align: left;
+  }
+  #start[hidden] { display: none; }
+  .valley {
+    flex: 1; position: relative; overflow: hidden; isolation: isolate; text-align: center;
+    background: linear-gradient(0deg,#071723aa,transparent 18%), url("assets/valley.svg") center/100% 100%;
+  }
+  #start h1 {
+    position: absolute; top: 14%; width: 100%; font: 900 clamp(48px,6.3vw,112px)/1.15 "Malgun Gothic",sans-serif;
+    color: #ffdf95; letter-spacing: -.07em; text-shadow: 0 3px #965326, 0 6px #1b2731, 0 9px 22px #092031;
+  }
+  #start h1::after {
+    content: "◆"; display: block; margin: .8em auto; width: 47%; color: #ffe4a8; font-size: 18px;
+    background: linear-gradient(90deg,transparent,#e7c587 42%,transparent 42% 58%,#e7c587 58%,transparent) center/100% 2px no-repeat;
+  }
+  #party { position: absolute; width: min(108%,112vh); left: 50%; top: 63%; transform: translate(-50%,-50%); }
+  .setup {
+    width: clamp(456px,37vw,600px); padding: 24px clamp(24px,3vw,54px); overflow: auto;
+    border-left: 2px solid #a08b60; box-shadow: -8px 0 36px #06152680;
+    background: linear-gradient(140deg,#19363e,#10232d 52%,#0c1b26); z-index: 1;
+    display: flex; flex-direction: column; gap: clamp(12px,2vh,24px); justify-content: safe center;
+  }
+  .setup > * { flex: none; }
+  .setup h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; color: #ffe1a5; }
+  .setup h2::before { content:""; width: 10px; height: 10px; transform: rotate(45deg); background: #71dfc9; border: 3px double #143239; outline: 1px solid #ffdc8d; margin: 4px; }
+  .setup h2::after { content:""; height: 1px; flex: 1; background: linear-gradient(90deg,#a58d61,transparent); }
+  .seedRow, .testRow, .setupHeading { display: flex; align-items: center; gap: 10px; }
+  .setupHeading { justify-content: space-between; margin-bottom: 8px; }
+  .setupHeading small, #start small { color: #aec5c9; }
+  #start input { border: 1px solid #426268; background: #091b24; color: #f6f5e6; padding: 8px 10px; }
+  #start #seedIn { flex: 1; min-width: 0; font: bold 17px monospace; letter-spacing: .1em; }
+  #start button:not(#go) { background:#213e49; border:1px solid #40616a; color:#e1f4ee; border-radius: 5px; }
+  #start button:not(#go):hover, #start summary:hover { background:#30565b; }
+  #start .levels { flex-wrap: nowrap; gap: 5px; }
+  #start .levels button { flex: 1; padding: 9px 0; min-width: 0; font-weight: bold; }
+  #start .levels button.on { background:#236861; border-color:#89efd4; color:white; box-shadow: inset 0 -3px #87ebcd; }
+  #start .cons { width: 100%; gap: 4px; margin: 8px 0; }
+  #start .cons label { background: #0b1d2799; padding: 5px 9px; border-radius: 3px; font-size: 13px; cursor: auto; }
+  #start .cons .new { outline: none; color: #ffdf95; border-left: 2px solid; }
+  #start p { font-size: 14px; color: #adeddc; }
+  #start .preTraits { display: block; border-block: 1px solid #456067; }
+  #start .preTraits li { padding: 0; background: none; border-radius: 0; font-size: 14px; }
+  #start .preTraits li + li { border-top: 1px solid #30474e; }
+  #start summary { display: grid; grid-template-columns: 21% 42% 1fr auto; align-items: center; cursor: pointer; padding: 8px; }
+  #start summary::-webkit-details-marker { display:none; }
+  #start summary::after { content:"＋"; color:#94b6bc; }
+  #start details[open] summary::after { content:"−"; }
+  #start summary b { color: #8bdccb; }
+  #start li:last-child summary b { color: #ffcc76; }
+  #start details[open] { background:#0a1b25; }
+  #start details div { padding: 0 9px 10px; color: #c9d7da; font-size: 13px; line-height: 1.65; }
+  .testRow { font-size: 14px; }
+  .testRow label { white-space: nowrap; }
+  #start #diffIn { padding: 4px 7px; }
+  #bestText:empty { display: none; }
+  #start #go, #over #restart, #shop #shopClose {
+    background: linear-gradient(#ffe5a0,#edb85b); color:#382816; border:1px solid #ffe6a6;
+    border-radius: 5px; min-height: 52px; font-size: 19px; font-weight: 800; letter-spacing: .08em;
+    box-shadow: 0 3px #8a5726, 0 6px 18px #071822;
+  }
+  #start #go:hover, #over #restart:hover { filter: brightness(1.08); }
+  #start #go:active, #over #restart:active { transform: translateY(2px); }
+  #over {
+    --metal: #ffdc91; --edge: #b29965;
+    background: radial-gradient(ellipse at 40% 35%,#23515a,#091b26 70%); z-index: 6;
+  }
+  #over.lost {
+    --metal: #ffb18c; --edge: #b87b60;
+    background: radial-gradient(ellipse at 40% 35%,#533d40,#0c1821 70%);
+  }
+  .result {
+    flex: none; width: min(1040px,100%); min-height: 520px; display: grid; grid-template-columns: 46% 1fr;
+    border: 2px solid var(--edge); border-radius: 12px; overflow: hidden;
+    background: linear-gradient(145deg,#1c4148,#0c1c28); box-shadow: 0 22px 70px #030e1899;
+  }
+  .outcome {
+    position: relative; isolation: isolate; padding: 52px 12px 0; overflow: hidden;
+    border-right: 1px solid var(--edge); color: var(--metal);
+  }
+  .outcome::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(#06172880,transparent 62%,#051a29aa), url("assets/valley.svg") center/100% 100%;
+  }
+  .lost .outcome::before { filter: sepia(.9) hue-rotate(319deg) brightness(.68); }
+  .outcome::after {
+    content: ""; position: absolute; inset: 7px; border: 1px solid var(--metal); opacity: .32; pointer-events: none;
+  }
+  #overTitle { color: var(--metal); font-size: clamp(54px,5.6vw,78px); line-height: 1.15; text-shadow: 0 3px #874627,0 6px #112232; }
+  #outcomeNote { color: #fff4da; font-weight: bold; font-size: 17px; margin: 18px auto; text-shadow: 0 2px 4px #061421; }
+  .outcome .crest { margin: 0 auto 12px; }
+  #victors, #brokenShield { position: absolute; left: 50%; transform: translateX(-50%); bottom: 7%; width: 108%; }
+  #brokenShield { width: 65%; bottom: 5%; filter: drop-shadow(0 7px 6px #10152577); }
+  .lost #victors, #over:not(.lost) #brokenShield { display: none; }
+  .report {
+    display: grid; align-content: center; text-align: left; padding: 32px clamp(24px,3vw,42px);
+    gap: 20px; color: #e7f5f2; min-width: 0; word-break: keep-all;
+  }
+  .report h2 { margin: 0; font-size: 22px; color: var(--metal); }
+  .report h2 span { color: #bfdbdc; font: 15px system-ui; float: right; margin-top: 5px; }
+  .report dl { display: grid; grid-template-columns: repeat(3,1fr); text-align: center; margin: 0; border-block: 1px solid #446066; padding: 14px 0; }
+  .report dl div + div { border-left: 1px solid #446066; }
+  .report dt { font-size: 13px; color: #adcbcf; }
+  .report dd { font-size: 19px; margin: 3px 0 0; font-weight: bold; }
+  #overText { padding: 12px 16px; background: #081a2399; border-left: 3px solid var(--edge); line-height: 1.65; }
+  #overText strong { display: block; color: #ffdc91; font-size: 19px; }
+  #overText p { color: #dfefec; font-size: 15px; }
+  #overText :empty { display: none; }
+  #overText .warning { color: #ffcb94; }
+  #over .report .constraints { color: #bcd0d5; font-size: 14px; line-height: 1.6; }
+  #over .constraints b { color: #f3f6ef; margin-right: 10px; }
+  #resultCards { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 9px 0 0; }
+  #resultCards li { display: flex; gap: 7px; align-items: center; border: 1px solid #42616b; border-radius: 4px; padding: 5px 8px; background: #1b3945; font-size: 14px; }
+  #resultCards li::before { content: ""; width: 8px; height: 8px; background: var(--gem); transform: rotate(45deg); }
+  #resultCards:empty::before { content: "획득한 카드 없음"; color: #a8c0c5; }
+  @media (max-width: 800px) {
+    #over { padding: 12px; }
+    .result { width: min(490px,100%); grid-template-columns: 1fr; min-height: 0; }
+    .outcome { height: clamp(144px,42vw,206px); padding: 0 0 0 4%; display: grid; align-content: center; justify-items: center; grid-template-columns: 45%; border: 0; border-bottom: 1px solid var(--edge); }
+    .outcome::before { background-image: linear-gradient(90deg,#061728ea,transparent),url("assets/valley.svg"); }
+    .outcome .crest { display: none; }
+    #overTitle { font-size: 40px; }
+    #outcomeNote { font-size: 13px; margin: 10px 0 0; word-break: keep-all; }
+    #victors { width: 60%; left: 73%; }
+    #brokenShield { width: 48%; left: 74%; }
+    .report { padding: 18px 14px 22px; gap: 14px; }
+    .report h2 { font-size: 18px; }
+    .report h2 span { font-size: 13px; }
+    .report dd { font-size: 15px; }
+    #overText { padding: 9px 11px; }
+    #overText p { font-size: 14px; }
+  }
+  @media (min-width: 861px) and (max-height: 880px) {
+    .setup:has(.cons label:nth-child(4)) { padding-block: 14px; gap: 9px; }
+    #start .setup:has(.cons label:nth-child(4)) summary { padding-block: 5px; }
+    #start .cons:has(label:nth-child(4)) { gap: 2px; }
+    #start .cons:has(label:nth-child(4)) label { padding-block: 2px; }
+  }
+  @media (min-width: 861px) and (max-aspect-ratio: 6/5) {
+    #party { top: auto; bottom: 8%; transform: translateX(-50%); }
+  }
+  @media (max-width: 860px) {
+    #start { flex-direction: column; justify-content: start; }
+    .valley { flex: none; height: clamp(184px,55vw,340px); }
+    #start h1 { top: 7%; font-size: clamp(32px,8vw,52px); }
+    #start h1::after { display: none; }
+    #party { width: min(88%,490px); top: 60%; }
+    .setup { width:100%; padding: 16px max(14px,50% - 260px) 26px; overflow: visible; border:0; border-top: 2px solid #a08b60; gap: 12px; }
+    .setup h2 { font-size: 18px; }
+    #start summary { padding: 7px 4px; font-size:13px; }
+    #start .setupHeading small { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -558,7 +847,7 @@ applyStatGrowth();
   <section id="fieldBox">
     <div class="fieldbar" data-dev><button id="dragMode"></button><span>전장을 끌어 화면 이동</span></div>
     <canvas id="field" aria-label="전투 지도"></canvas>
-    <div id="selBox" hidden></div>
+    <div id="selBox" hidden><span></span></div>
     <button id="viewToggle" hidden>본진 확대</button>
     <div id="stageInfo" aria-live="polite" hidden></div>   <!-- 지금 지점의 웨이브·보스 특성 (재현 요청으로 추가, 모양은 정원 영역) -->
     <div id="bossProgress" role="group" aria-label="보스 진행도" hidden>
@@ -601,39 +890,104 @@ applyStatGrowth();
   </section>
 </main>
 <div id="start" class="overlay">
-  <h1>해적 키우기</h1>
-  <div><label>시드 <input id="seedIn" maxlength="12" autocomplete="off"></label> <button id="newSeed">새 시드</button></div>
-  <p>이번 판 보스 특성 (시드로 정해짐)</p>
-  <ul id="preTraits" class="preTraits"></ul>
-  <p>난이도 단계 — 단계마다 제약이 하나씩 늘어요</p>
-  <div id="levels" class="levels"></div>
-  <div id="constraints" class="cons"></div>
-  <p id="multText"></p>
-  <div><label title="기본 난이도를 바꿔 시험해 봐요. 바꾸면 이 판은 연승·최고 기록에 남지 않아요. 주소 뒤에 ?diff=3 처럼 붙여도 돼요">시험 난이도 <input id="diffIn" type="number" step="0.1" min="0.2" style="width:5em"></label> <small id="diffNote"></small></div>
-  <p id="bestText"></p>
-  <button id="go">게임시작</button>
+  <div class="valley">
+    <h1>해적 키우기</h1>
+    <canvas id="party" width="1600" height="960" aria-hidden="true"></canvas>
+  </div>
+  <div class="setup">
+    <h2>전투 준비</h2>
+    <div class="seedRow"><label for="seedIn">시드</label><input id="seedIn" maxlength="12" autocomplete="off"><button id="newSeed">새 시드</button></div>
+    <div>
+      <div class="setupHeading"><b>지점별 특성</b><small>지점을 눌러 효과 확인</small></div>
+      <ul id="preTraits" class="preTraits"></ul>
+    </div>
+    <div>
+      <div class="setupHeading"><b>난이도</b><small>단계마다 제약이 하나씩 늘어요</small></div>
+      <div id="levels" class="levels"></div>
+      <div id="constraints" class="cons"></div>
+      <p id="multText"></p>
+    </div>
+    <div class="testRow"><label title="기본 난이도를 바꿔 시험해 봐요. 바꾸면 이 판은 연승·최고 기록에 남지 않아요. 주소 뒤에 ?diff=3 처럼 붙여도 돼요">시험 난이도 <input id="diffIn" type="number" step="0.1" min="0.2" style="width:5em"></label> <small id="diffNote"></small></div>
+    <p id="bestText"></p>
+    <button id="go">게임 시작</button>
+  </div>
 </div>
-<div id="pick" class="overlay" hidden>
-  <h1>보스 처치!</h1>
+<div id="pick" class="overlay" role="dialog" aria-labelledby="pickTitle" hidden>
+  <div class="crest" aria-hidden="true">◆</div>
+  <h1 id="pickTitle">보스 처치!</h1>
   <p>강화 카드 1장을 고르세요</p>
   <div id="cards" class="cards"></div>
 </div>
+<div id="pickedCard" aria-hidden="true"></div>
 <div id="tip" role="tooltip" hidden></div>
-<div id="legendPick" class="overlay" hidden>
-  <h1>전설 탄생!</h1>
-  <p>전설의 기능을 고르세요 (전설은 하나뿐이라 무작위 대신 직접 고름)</p>
+<div id="legendPick" class="overlay" role="dialog" aria-labelledby="legendTitle" hidden>
+  <div class="crest" aria-hidden="true">
+    <svg viewBox="0 0 80 48">
+      <path fill="#ffd982" d="M4 9 26 23 40 2 54 23 76 9 65 37H15ZM15 40H65V45H15Z"/>
+      <path fill="#ba7237" d="M4 9 26 23 30 34 15 37ZM76 9 54 23 50 34 65 37Z"/>
+      <path fill="#227879" d="M40 11 49 24 40 34 31 24Z"/>
+      <path fill="#a7f8dd" d="M40 11V26L31 24Z"/>
+    </svg>
+  </div>
+  <h1 id="legendTitle">전설 탄생!</h1>
+  <p>한 명뿐인 전설의 기능을 선택하세요</p>
   <div id="legendCards" class="cards"></div>
 </div>
-<div id="shop" class="overlay" hidden>
-  <h1>전설 상점</h1>
-  <p id="shopNow"></p>
-  <div id="shopItems" class="cards"></div>
-  <button id="shopClose" class="sub">닫기</button>
+<div id="shop" class="overlay" role="dialog" aria-labelledby="shopTitle" hidden>
+  <div class="forge">
+    <div class="crest" aria-hidden="true">◆</div>
+    <h1 id="shopTitle">전설 상점</h1>
+    <div class="forgeHead"><p id="shopNow"></p><b id="shopFunds" aria-live="polite"></b></div>
+    <div id="shopItems"></div>
+    <button id="shopClose">닫기</button>
+  </div>
 </div>
-<div id="over" class="overlay" hidden>
-  <h1 id="overTitle"></h1>
-  <p id="overText"></p>
-  <button id="restart">다시 시작</button>
+<div id="over" class="overlay" role="dialog" aria-labelledby="overTitle" hidden>
+  <div class="result">
+    <div class="outcome">
+      <div class="crest" aria-hidden="true">◆</div>
+      <h1 id="overTitle"></h1>
+      <p id="outcomeNote"></p>
+      <canvas id="victors" width="900" height="540" aria-hidden="true"></canvas>
+      <svg id="brokenShield" viewBox="0 0 300 240" aria-hidden="true">
+        <ellipse cx="148" cy="216" rx="130" ry="13" fill="#0a1422" opacity=".6"/>
+        <g transform="rotate(18 176 202)">
+          <path fill="#713b31" d="M166 14h17v65h-17z"/>
+          <path fill="#ffca77" d="M161 14 175 2 189 14 175 28ZM122 79 137 60H211L230 79 181 74 175 87 169 74Z"/>
+          <path fill="#94a5b8" d="M157 75H193V175L175 222 157 175Z"/>
+          <path fill="#e1ebe4" d="M157 75H175V222L157 175Z"/>
+          <path fill="#975735" d="M122 79 169 74 175 87 181 74 230 79 185 82 175 97 164 82Z"/>
+        </g>
+        <g transform="rotate(-12 120 178)">
+          <path fill="#a05c38" d="M45 106 108 86 137 96 112 144 135 147 87 205 52 178Z"/>
+          <path fill="#ffc573" d="M45 99 108 79 137 89 112 137 135 140 87 198 52 171Z"/>
+          <path fill="#9f3732" d="M55 106 108 90 125 96 103 144 118 148 85 184 61 166Z"/>
+          <path fill="#ffdd8b" d="M87 110 93 128 105 133 101 140 93 143 87 168 81 143 67 135 81 128Z"/>
+        </g>
+        <path fill="#d6924c" d="M158 137 222 164 195 204 121 222 150 182 129 178Z"/>
+        <path fill="#762d31" d="M161 149 208 168 189 197 143 209 164 176 145 172Z"/>
+        <path fill="#394047" d="M20 223 34 205 56 202 81 226ZM204 219 230 193 253 196 275 220Z"/>
+        <path fill="#897063" d="M34 205 56 202 68 214 42 212ZM230 193 253 196 237 208 214 210Z"/>
+        <path fill="#ffac5f" d="M23 155 28 143 30 159ZM248 110 257 96 254 113ZM234 146 237 138 240 148ZM101 56 97 43 105 54Z"/>
+      </svg>
+    </div>
+    <div class="report">
+      <h2>전투 결과 <span id="resultSeed"></span></h2>
+      <dl>
+        <div><dt>난이도</dt><dd id="resultLevel"></dd></div>
+        <div><dt>전투 시간</dt><dd id="resultTime"></dd></div>
+        <div><dt>처치 수</dt><dd id="resultKills"></dd></div>
+      </dl>
+      <div id="overText">
+        <strong id="resultScore"></strong>
+        <p id="resultStreak"></p>
+        <p id="resultBest"></p>
+      </div>
+      <div><b>강화 카드</b><ul id="resultCards"></ul></div>
+      <p class="constraints"><b id="resultMult"></b><span id="resultCons"></span></p>
+      <button id="restart">다시 시작</button>
+    </div>
+  </div>
 </div>
 <div id="toast" hidden></div>
 <div id="incomeStats" hidden></div>
@@ -701,7 +1055,7 @@ function finishUnitMotion(unit,dt){
   turnUnit(unit,dt);
 }
 let enemies = [];        // 일반 적 + 보스
-let selected = [];       // 선택한 유닛 id (최대 2)
+let selected = [];       // 선택한 유닛 id
 let zoneTrend = -1, zoneLosing = false, zoneWarnAt = -Infinity;   // 본진 열세 경고 상태
 let frontLv = 0;   // 전선 모드 단계
 let autoPull = false;   // 빈사 유닛 자동 빼기: 회복이 없어져 끔(재현 결정, 2026-11-30)
@@ -718,16 +1072,27 @@ const SHOP = CONFIG.legendShop, shop = { x: SHOP.pos[0], y: SHOP.pos[1] };
 const legendLv = Object.fromEntries(SHOP.items.map(i => [i.id, 0]));
 const legendVal = id => SHOP.items.find(i => i.id === id).per * legendLv[id];
 const legendCost = it => Math.round(it.baseCost * it.costGrowth ** legendLv[it.id]);
-function renderShop() {
+function renderShop(upgraded) {
   const legend = units.find(u => u.grade === LEGEND);
-  $('shopNow').textContent = legend ? `현재 전설: ${legend.name}` : '지금은 전설 유닛이 없어요 (강화는 미리 사 둘 수 있어요)';
+  $('shopNow').textContent = legend ? `현재 전설 · ${legend.name} (${CONFIG.groups[legend.group].label})` : '전설이 없어도 미리 강화할 수 있어요.';
+  $('shopFunds').textContent = `미네랄 ${mineral}`;
   const box = $('shopItems');
   box.innerHTML = '';
+  const pct = n => Math.round(n * 100) + '%';
   for (const it of SHOP.items) {
     const lv = legendLv[it.id], max = lv >= it.maxLevel, c = legendCost(it), b = document.createElement('button');
-    b.innerHTML = `<b>${it.name} Lv${lv}/${it.maxLevel}</b><small>${it.desc}</small><span>${max ? '최대' : `💎 ${c}`}</span>`;
+    const current = pct(legendVal(it.id)), next = pct(it.per * (lv+1));
+    const meter = Array.from({ length: it.maxLevel }, (_, i) =>
+      `<i class="${i < lv ? 'filled' : ''} ${i === lv-1 ? 'latest' : ''}"></i>`).join('');
+    b.innerHTML = `<span class="upgrade">
+      <b>${it.name}</b><small>${lv} / ${it.maxLevel}단계</small><span class="meter" aria-hidden="true">${meter}</span>
+      <span class="effect">${shopEffects[it.id]} ${current}${max ? '' : ' → '+next}</span>
+      <small>${it.desc}</small></span>
+      <span class="price">${max ? '최대 단계' : `♦ ${c}<small>${mineral < c ? '잔액 부족' : '강화'}</small>`}</span>`;
+    addCardArt(b, shopArt[it.id]);
+    b.classList.toggle('upgraded', upgraded === it.id);
     b.disabled = max || mineral < c;
-    b.onclick = () => { if (b.disabled) return; mineral -= c; legendLv[it.id]++; renderShop(); };
+    b.onclick = () => { if (b.disabled) return; mineral -= c; legendLv[it.id]++; renderShop(it.id); };
     box.appendChild(b);
   }
 }
@@ -984,10 +1349,15 @@ function setLegendGroup(u, group) {
 function chooseLegend(u) {
   state = 'legend';   // 일시정지
   const box = $('legendCards'); box.innerHTML = '';
-  const note = { warrior: '근거리 · 체력 ×1.4 · 보스에게 받는 피해 ×0.7 · 보스가 먼저 침 (버티기)', splash: '원거리 · 공격 ×0.8 · 주변 적에게 피해 (무리)', sniper: '원거리 · 보스에게 ×1.5 (보스 딜)' };
+  const note = {
+    warrior: `근거리 · 체력 ×${CONFIG.roles.melee.hp}<br>보스에게 받는 피해 ×${CONFIG.groups.warrior.bossTaken}<br>보스가 우선 공격`,
+    splash: `원거리 · 공격력 ×${CONFIG.groups.splash.atk}<br>주변 적에게도 피해`,
+    sniper: `원거리 · 보스 특화<br>보스에게 주는 피해 ×${CONFIG.groups.sniper.bossMul}`
+  };
   for (const [g, info] of Object.entries(CONFIG.groups)) {
     const t = CONFIG.grades[LEGEND - 1].units.find(x => x.group === g), b = document.createElement('button');
-    b.innerHTML = `<b style="color:${info.color}">${info.icon} ${info.label} · ${t.name}</b><small>${note[g] || ''}</small>`;
+    b.innerHTML = `<b><span>${info.label}</span>${t.name}</b><small>${note[g] || ''}</small>`;
+    addCardArt(b, [info.color, characterRole(g)]);
     b.onclick = () => { setLegendGroup(u, g); $('legendPick').hidden = true; state = 'play'; toast(`전설 ${t.name}(${info.label})`); };
     box.appendChild(b);
   }
@@ -1080,27 +1450,54 @@ function endGame(win) {
   state = win ? 'clear' : 'over';
   if (!DEV_UI) camera.locked = false;
   $('pick').hidden = true;
-  $('overTitle').textContent = win ? '클리어!' : '게임오버';
   const cons = run.constraints.map(c => c.name);
-  let text = `시드 ${run.seed} · 난이도 ${run.level}단계 · ${fmtTime(playTime)} · 처치 ${kills}\n제약: ${cons.join(', ') || '없음'} (배율 ×${run.mult.toFixed(2)})\n카드: ${run.cards.map(c => c.name).join(', ') || '없음'}`;
   const st = recordResult(run.level, win);
-  if (st.test) text += `\n(시험 난이도 ${CONFIG.baseDifficulty} 판이라 기록에 남지 않아요)`;
-  else if (!st.saved) text += '\n(이 브라우저에서는 연승·기록을 저장할 수 없어요)';
-  else text += win ? `\n${run.level}단계 ${st.cur}연승! (최고 ${st.best}연승)` : `\n${run.level}단계 연승이 끊겼어요 (최고 ${st.best}연승)`;
+  let points = '', record = '';
   if (win && !run.test) {   // 최고 기록 = 가장 높은 점수 (= 가장 높은 단계 클리어). 클리어 시간은 점수에 안 들어감
     const score = Math.round(CONFIG.scoreBase * run.mult), best = loadBest();
-    text += `\n점수 ${score}`;
+    points = `클리어 점수 ${score}점`;
     if (!best || score > best.score) {
       const rec = { score, level: run.level, time: playTime, seed: run.seed, mult: run.mult, constraints: cons, cards: run.cards.map(c => c.name) };
-      if (saveJson(BEST_KEY, rec)) text += '\n🏆 새 최고 기록!';
-    } else text += `\n최고 기록: ${best.score}점 (${best.level}단계, 시드 ${best.seed})`;
+      if (saveJson(BEST_KEY, rec)) points += '  ·  새 최고 기록!';
+      else if (st.saved) record = '최고 기록을 저장하지 못했어요.';
+    } else record = `최고 기록 ${best.score}점 · ${best.level}단계 · 시드 ${best.seed}`;
   }
-  $('overText').textContent = text;
+  renderResult(win, cons, st, points, record);
   $('over').hidden = false;
   if (!DEV_UI) {
     $('game').hidden = true;
-    $('restart').focus();
+    $('restart').focus({ preventScroll: true });
   }
+}
+
+function renderResult(win, cons, st, points, record) {
+  $('over').classList.toggle('lost', !win);
+  $('overTitle').textContent = win ? '승리' : '패배';
+  const place = stage === FINAL ? '최종 보스전' : `${stage+1}번 지점`;
+  $('outcomeNote').textContent = win ? '최종 보스 처치' : `${place} · 본진 파괴`;
+  if (win) {
+    const art = $('victors');
+    art.getContext('2d').drawImage($('party'), 0, 0, art.width, art.height);
+  }
+  $('resultSeed').textContent = `시드 ${run.seed}`;
+  $('resultLevel').textContent = `${run.level}단계`;
+  $('resultTime').textContent = fmtTime(playTime);
+  $('resultKills').textContent = kills;
+  $('resultScore').textContent = points;
+  $('resultBest').textContent = record;
+  const streak = $('resultStreak');
+  streak.classList.toggle('warning', st.test || !st.saved);
+  if (st.test) streak.textContent = `시험 난이도 ${CONFIG.baseDifficulty} · 기록에 남지 않아요.`;
+  else if (!st.saved) streak.textContent = '이 브라우저에서는 연승·기록을 저장할 수 없어요.';
+  else streak.textContent = `${run.level}단계 ${win ? st.cur+'연승' : '연승 종료'} · 최고 ${st.best}연승`;
+  $('resultMult').textContent = `제약 ×${run.mult.toFixed(2)}`;
+  $('resultCons').textContent = cons.join(', ') || '없음';
+  $('resultCards').replaceChildren(...run.cards.map(c => {
+    const item = document.createElement('li');
+    item.style.setProperty('--gem', cardArt[c.name]?.[0] || '#89e4d0');
+    item.textContent = c.name;
+    return item;
+  }));
 }
 
 // ===== 시드 =====
@@ -1171,19 +1568,91 @@ function startRun(seed, level) {
   if (!DEV_UI) $('buy').focus();
 }
 
+// 훈련 카드는 시작 화면의 V2 그림을 재사용하고 나머지는 효과별 아이콘을 그린다.
+const trainingArt = {};
+const cardArt = {
+  '전사 훈련': ['#ff9879', 'warrior'],
+  '저격 훈련': ['#b9e780', 'sniper'],
+  '광역 훈련': ['#d4a0ff', 'mage'],
+  '전군 정비': ['#84e4df', `
+    <path fill="#bc7539" d="M50 7 87 20 82 62 71 80 50 96 29 80 18 62 13 20Z"/>
+    <path fill="#ffe290" d="M50 4 87 17 82 59 71 76 50 92 29 76 18 59 13 17Z"/>
+    <path fill="#24858a" d="M50 11 80 22 75 58 65 73 50 84 35 73 25 58 20 22Z"/>
+    <path fill="#164563" d="M50 11 80 22 75 58 65 73 50 84Z"/>
+    <path fill="#fff0ad" d="M50 17 57 37 73 43 57 49 50 74 43 49 27 43 43 37Z"/>`],
+  '군자금': ['#80d7ff', `
+    <path fill="#217da9" d="M8 56 17 35 36 30 56 38 66 27 83 34 94 57 72 77 45 86 21 76Z"/>
+    <path fill="#71dcff" d="M8 56 17 35 36 30 29 51 21 76ZM66 27 83 34 94 57 73 48 64 71Z"/>
+    <path fill="#2170aa" d="M27 62 34 27 50 9 66 25 70 62 49 87Z"/>
+    <path fill="#87eeff" d="M27 62 34 27 50 9 45 43 49 87Z"/>
+    <path fill="#40c9fd" d="M45 43 50 9 66 25 61 57 49 87Z"/>
+    <path fill="#efffff" d="M34 27 50 9 45 43ZM16 36 36 30 29 40ZM78 8 81 18 91 21 81 24 78 34 75 24 65 21 75 18Z"/>`],
+  '약초 재배': ['#8bdd93', `
+    <path fill="#47783f" d="M41 71 15 61 5 33 36 42 51 62 58 42 92 32 83 62 53 74Z"/>
+    <path fill="#9ae175" d="M5 33 36 42 51 62ZM51 69 58 42 92 32Z"/>
+    <path fill="#ccff95" d="M41 53 31 29 51 5 66 31 54 64Z"/>
+    <path fill="#47ad65" d="M51 5 66 31 54 64 43 58Z"/>
+    <path fill="#9e4b37" d="M23 54H77L65 84 52 93 35 84Z"/>
+    <path fill="#de7950" d="M23 54H49L52 93 35 84Z"/>
+    <path fill="#ffce75" d="M18 51H82V62H18Z"/>
+    <path fill="#fff4c4" d="M46 65H54V71H60V78H54V84H46V78H40V71H46Z"/>`],
+  '정예 징병': ['#ffe28e', `
+    <path fill="#bf5837" d="M44 34 31 14 53 5 74 10 86 32 70 22 58 36Z"/>
+    <path fill="#f59b4e" d="M31 14 53 5 74 10 48 16 44 34Z"/>
+    <path fill="#628299" d="M13 55 22 32 47 21 75 31 85 58 78 80 57 91 48 76 38 92 20 78Z"/>
+    <path fill="#c3dce0" d="M13 55 22 32 47 21 35 49 17 70Z"/>
+    <path fill="#132b41" d="M16 53 49 47 81 53 72 65 61 66 57 91 38 92 35 66 24 65Z"/>
+    <path fill="#ffda78" d="M11 48 42 41 48 21 55 41 86 48 86 56 54 51 48 78 42 51 11 56Z"/>`],
+  '지원군': ['#ffac86', `
+    <path fill="#9c5536" d="M22 13H29V94H22Z"/>
+    <path fill="#ffe096" d="M16 16 25 3 35 16 25 25ZM25 21H84V59L55 84 25 59Z"/>
+    <path fill="#ba403b" d="M29 26H79V57L55 78 29 57Z"/>
+    <path fill="#882a3c" d="M55 26H79V57L55 78Z"/>
+    <path fill="#ffdf87" d="M36 46 55 32 73 46 73 54 55 41 36 54ZM42 57 55 48 67 57 55 66Z"/>`]
+};
+const shopEffects = { armor: '피해 감소', regen: '초당 회복', atk: '공격력 증가' };
+const shopArt = {
+  armor: cardArt['전군 정비'],
+  regen: cardArt['약초 재배'],
+  atk: ['#ffab75', `<g transform="rotate(38 50 50)">
+    <path fill="#7da6c4" d="M50 0 61 21 57 68H43L39 21Z"/>
+    <path fill="#e1f9ff" d="M50 0V68H43L39 21Z"/>
+    <path fill="#9b4c35" d="M45 68H55V94H45Z"/>
+    <path fill="#ffda80" d="M22 56 50 62 78 56 69 69 50 74 31 69ZM43 91 50 86 57 91 50 99Z"/>
+    <path fill="#e66842" d="M50 57 56 66 50 73 44 66Z"/></g>`]
+};
+function addCardArt(button, asset) {
+  if (!asset) return;
+  const art = document.createElement('span');
+  art.className = 'cardArt';
+  art.setAttribute('aria-hidden', 'true');
+  const [color, image] = asset;
+  button.style.setProperty('--gem', color);
+  if (trainingArt[image]) art.appendChild(trainingArt[image]);
+  else if (image.trimStart().startsWith('<')) art.innerHTML = `<svg viewBox="0 0 100 100">${image}</svg>`;
+  button.prepend(art);
+}
+
 function showPick() {
   state = 'pick';   // 일시정지
+  $('pickedCard').classList.remove('show');
   const box = $('cards');
   box.innerHTML = '';
   for (const c of shuffle(CONFIG.cards, cardRng).slice(0, 3)) {
     const b = document.createElement('button');
     b.innerHTML = `<b>${c.name}</b><small>${c.desc}</small>`;
+    addCardArt(b, cardArt[c.name]);
     b.onclick = () => {
       c.apply(G);
       run.cards.push(c);
       $('pick').hidden = true;
       renderRun(); renderList();
-      if (--pendingPicks > 0) showPick(); else state = 'play';
+      if (--pendingPicks > 0) showPick();
+      else {
+        state = 'play';
+        $('pickedCard').textContent = '✓ ' + c.name;
+        $('pickedCard').classList.add('show');
+      }
     };
     box.appendChild(b);
   }
@@ -1424,7 +1893,8 @@ function screenToWorld(x, y, view = camera.view) {
            y: view.y + (view.a * dy - view.b * dx) / view.det };
 }
 function beginBattleView() {
-  drag = null;
+  cancelDrag();
+  moveMark = null;
   const area = battleAreas[stage];
   const center = fromBattle(area, (area.minAlong + area.maxAlong) / 2, 0);
   const span = area.maxAlong - area.minAlong + 2 * area.halfWidth;
@@ -2533,7 +3003,7 @@ function drawAllyBars(bars, zoom) {
       ctx.fillStyle = '#d7fff38c';
       ctx.fillRect(Math.round(actor.x), y + h, 1, head - y);
     }
-    hpBar(actor, healthColor(actor.hp / actor.maxHp), w, actor.y-y, h, focus);
+    hpBar(actor, healthColor(actor.hp / actor.maxHp), w, actor.y-y, h, actor.chosen);
     if (covered && !focus) {
       ctx.fillStyle = CONFIG.groups[actor.group].color;
       ctx.fillRect(x-2, y-1, 2, h+2);
@@ -2556,6 +3026,7 @@ function drawAllyBars(bars, zoom) {
     placed.push({ left:x-size-1, right:x+size+1, top:y-size-1, bottom:y+size+1 });
     ctx.save(); ctx.translate(x,y); ctx.scale(size/6,size/6);
     ctx.fillStyle = '#10202aec'; ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+    if (actor.chosen) { ctx.strokeStyle = '#ffdc85'; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.fillStyle = CONFIG.groups[actor.group].color;
     ctx.fill(roleMarks[actor.group]); ctx.restore();
   }
@@ -2856,6 +3327,88 @@ function drawStageEntry() {
   ctx.restore();
 }
 
+// 여러 명을 보낼 때는 최근 명령을 받은 부대에 안내선 하나만 그린다.
+// 선택을 한 명으로 좁히면 그 유닛에 실제로 배정된 대형 내 위치를 보여 준다.
+let moveMark = null;
+const commandArrow = new Path2D('M-7 -6L3 0 -7 6 -4 0Z');
+function drawMoveMark(project, zoom) {
+  const mark = moveMark;
+  if (!mark && selected.length !== 1) return;
+  const age = mark ? (performance.now() - mark.at) / 1000 : 1;
+  const home = mark?.home;
+  let target = mark, x = 0, y = 0, count = 0, moving = false;
+  if (!home) {
+    for (const u of units) {
+      if (!u.order || u.order.arrived) continue;
+      const recent = mark?.orders.has(u.order);
+      if (recent) moving = true;
+      if (!selected.includes(u.id)) continue;
+      if (selected.length === 1) target = u.order;
+      else if (!recent) continue;
+      x += u.x; y += u.y; count++;
+    }
+  }
+  if (!count && age >= .65) {
+    if (!moving) moveMark = null;
+    return;
+  }
+  const end = project(target.x, target.y), size = Math.sqrt(zoom);
+  ctx.save();
+  ctx.translate(end.x, end.y);
+  if (count) {
+    const start = project(x/count, y/count);
+    const dx = start.x - end.x, dy = start.y - end.y, length = Math.hypot(dx,dy);
+    if (length > 46*size) {
+      ctx.save();
+      ctx.rotate(Math.atan2(-dy,-dx));
+      // 방향만 표시한다. 유닛별 경로나 사거리를 나타내지 않는다.
+      ctx.setLineDash([5,6]); ctx.lineDashOffset = -playTime*24;
+      ctx.strokeStyle = '#9effe3c4'; ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.moveTo(-length+15*size,0); ctx.lineTo(-23*size,0); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.translate(-19*size,0); ctx.scale(size,size);
+      ctx.strokeStyle = '#0d2c34'; ctx.lineWidth = 2; ctx.stroke(commandArrow);
+      ctx.fillStyle = '#a3ffe1'; ctx.fill(commandArrow);
+      ctx.restore();
+    }
+  }
+  const pulse = Math.max(0, 1-age/.65);
+  const radius = home ? 43*zoom : 12*size;
+  ctx.globalAlpha = count ? 1 : pulse;
+  ctx.beginPath();
+  ctx.ellipse(0,0,radius,radius*.52,0,0,Math.PI*2);
+  ctx.strokeStyle = '#10313b'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = home ? '#ffda85' : '#73ffdb'; ctx.lineWidth = 2; ctx.stroke();
+  if (!home) {
+    ctx.fillStyle = '#14323f'; ctx.fill(selectionGem);
+    ctx.fillStyle = '#ffcb66'; ctx.fill(selectionGold);
+    ctx.fillStyle = '#fff1ba'; ctx.fill(selectionLight);
+  }
+  if (pulse) {
+    ctx.globalAlpha = pulse;
+    const outer = radius + (4+12*pulse)*size;
+    ctx.beginPath(); ctx.ellipse(0,0,outer,outer*.52,0,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSelection(actors) {
+  if (!selected.length) return;
+  // 모델 뒤에 한 번에 그려 뒷줄의 선택 고리가 앞줄의 몸을 덮지 않게 한다.
+  const compact = selected.length >= 8;
+  ctx.save();
+  ctx.beginPath();
+  for (const a of actors) {
+    if (!a.chosen) continue;
+    const r = a.radius * (compact ? .88 : 1.06);
+    ctx.moveTo(a.x+r, a.y);
+    ctx.ellipse(a.x,a.y,r,r*.49,0,0,Math.PI*2);
+  }
+  ctx.strokeStyle = '#11262ad9'; ctx.lineWidth = compact ? 3 : 4.5; ctx.stroke();
+  ctx.strokeStyle = compact ? '#ffe197' : '#ffcf65'; ctx.lineWidth = compact ? 2 : 2.5; ctx.stroke();
+  ctx.restore();
+}
+
 function drawArena() {
   if (!camera.view) return;
   const { view, zoom, area: { fx, fy } } = camera;
@@ -2887,7 +3440,7 @@ function drawArena() {
     if(point.x < -pad || point.x>VIEWPORT.width+pad || point.y < -pad || point.y>VIEWPORT.height+pad)continue;
     // 화면 좌표만 따로 저장한다. 원본 유닛의 전투 좌표는 바꾸지 않는다.
     if(actor.id){
-      actors.push({x:point.x,y:point.y,source:actor,radius,id:actor.id,grade:actor.grade,
+      actors.push({x:point.x,y:point.y,source:actor,radius,id:actor.id,grade:actor.grade,chosen:selected.includes(actor.id),
         hp:actor.hp,maxHp:actor.maxHp,group:actor.group});
       continue;
     }
@@ -2907,11 +3460,8 @@ function drawArena() {
   drawFallen(project, zoom);
   const impacts = [], slashes = drawEffects(project, worldScale, zoom, impacts);
   drawRangedTrails(impacts, zoom);
-  const now = performance.now(); clickMarks = clickMarks.filter(m => now - m.at < 500);
-  for (const m of clickMarks) {   // 오른쪽 클릭 이동 목표: 줄어드는 초록 고리
-    const q = project(m.x, m.y), f = 1 - (now - m.at) / 500;
-    ctx.save(); ctx.strokeStyle = `rgba(124,252,0,${f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, 6 + 14 * f, 3 + 7 * f, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-  }
+  drawMoveMark(project, zoom);
+  drawSelection(actors);
   const top = topGrade(), bars = [];
   const focusId = selected.length === 1 ? selected[0] : null;
   // 건물 뒤에 아군이 있을 때만 건물을 먼저 그려 가림을 줄인다.
@@ -2939,9 +3489,6 @@ function drawArena() {
     else {
       const r = actor.radius, y = actor.y - r * 0.72;
       drawShadow(actor.x, y, r);
-      if (selected.includes(actor.id)) {   // 고른 유닛: 발밑 노란 고리
-        ctx.save(); ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(actor.x, actor.y, r * 0.95, r * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-      }
       const focus = actor.id === focusId, vital = isVital(actor, top);
       drawUnitModel(ctx, actor.source, actor.x, y, r, actor.grade === LEGEND ? 11 : 0, false, actor.model);
       if (arrival) drawArrivalMarks(actor, r);
@@ -3282,7 +3829,7 @@ field.onpointerup = e => {
       if (!sel.length) return toast('유닛을 먼저 고른 뒤 오른쪽 클릭하세요 (전장에서 드래그하거나 목록에서 클릭)');
       const w = screenToWorld(p.x, p.y);
       orderMove(sel, w.x, w.y);
-      clickMarks.push({ x: w.x, y: w.y, at: performance.now() });
+      moveMark = { x: sel[0].order.x, y: sel[0].order.y, orders: new Set(sel.map(u => u.order)), at: performance.now() };
       return;
     }
     if (d.box && d.moved) return boxSelect(d.start, p, d.add);
@@ -3297,10 +3844,14 @@ field.onpointerup = e => {
   const [x1, x2] = [d.x, d.x2].sort((a, b) => a - b), [y1, y2] = [d.y, d.y2].sort((a, b) => a - b);
   selectOnly(units.filter(u => u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2).map(u => u.id));
 };
-field.onpointercancel = e => { if (e.isPrimary) drag = null; };
-field.addEventListener('lostpointercapture', () => { drag = null; });
-window.addEventListener('blur', () => { drag = null; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) drag = null; });
+function cancelDrag() {
+  if (drag?.box && !DEV_UI) drawSelBox(null);
+  drag = null;
+}
+field.onpointercancel = e => { if (e.isPrimary) cancelDrag(); };
+field.addEventListener('lostpointercapture', cancelDrag);
+window.addEventListener('blur', cancelDrag);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
 
 function inspectArenaUnit(point) {
   let best = null, bestHit = 1;
@@ -3322,19 +3873,31 @@ function inspectArenaUnit(point) {
   else if (item.bottom > area.bottom) list.scrollTop += item.bottom - area.bottom;
   return best;
 }
-let clickMarks = [];   // 오른쪽 클릭으로 찍은 이동 목표 표시 (잠깐)
 function drawSelBox(a, b) {   // 박스 선택 사각형 (DOM, 화면 좌표 → 전장 상자 안의 px)
   const box = $('selBox'); if (!box) return;
   if (!a) { box.hidden = true; return; }
   const k = field.clientWidth / VIEWPORT.width, x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  const label = box.firstElementChild;
+  label.hidden = Math.abs(a.x-b.x)*k < 74 || Math.abs(a.y-b.y)*k < 38;
+  if (!label.hidden) updateBoxCount(a, b);
   Object.assign(box.style, { left: field.offsetLeft + field.clientLeft + x * k + 'px', top: field.offsetTop + field.clientTop + y * k + 'px',
     width: Math.abs(a.x - b.x) * k + 'px', height: Math.abs(a.y - b.y) * k + 'px' });
   box.hidden = false;
 }
-function boxSelect(a, b, add) {   // 화면 사각형 안에 몸이 보이는 유닛 선택 (몸 중앙 = 발 위치에서 반지름만큼 위)
+function updateBoxCount(a, b) {
+  const label = $('selBox').firstElementChild;
+  if (label.hidden) return;
+  const inside = unitsInBox(a,b);
+  const count = drag.add ? inside.filter(u => !selected.includes(u.id)).length : inside.length;
+  hudText(label, `${drag.add ? '+' : ''}${count}명`);
+}
+function unitsInBox(a, b) {   // 미리보기와 실제 선택에 같은 범위를 쓴다.
   const [x1, x2] = [a.x, b.x].sort((p, q) => p - q), [y1, y2] = [a.y, b.y].sort((p, q) => p - q);
-  const ids = units.filter(u => { const f = worldToScreen(u.x, u.y), r = arenaUnitRadius(u);
-    return f.x >= x1 - r * 0.5 && f.x <= x2 + r * 0.5 && f.y - r >= y1 - r && f.y - r <= y2 + r * 0.3; }).map(u => u.id);
+  return units.filter(u => { const f = worldToScreen(u.x, u.y), r = arenaUnitRadius(u);
+    return f.x >= x1 - r * 0.5 && f.x <= x2 + r * 0.5 && f.y - r >= y1 - r && f.y - r <= y2 + r * 0.3; });
+}
+function boxSelect(a, b, add) {
+  const ids = unitsInBox(a,b).map(u => u.id);
   selectOnly(add ? [...new Set([...selected, ...ids])] : ids);
 }
 
@@ -3370,7 +3933,10 @@ function setMode(m, lv = frontLv) {
   document.querySelectorAll('button.front').forEach(b => b.classList.toggle('on', m === 'front' && +b.dataset.lv === lv));
 }
 $('attack').onclick = () => setMode('attack');
-$('hold').onclick = () => setMode('hold');
+$('hold').onclick = () => {
+  if (!DEV_UI && units.some(u => u.order)) moveMark = { home: true, x: BX, y: BY, at: performance.now() };
+  setMode('hold');
+};
 document.querySelectorAll('button.front').forEach(b => { b.onclick = () => setMode('front', +b.dataset.lv); });
 
 $('sortie').add(new Option('자동', 0));
@@ -3416,6 +3982,7 @@ function frame(now) {
     updateFallen(previous, view, zoom, dt);
   }
   if (!DEV_UI) updateCamera(dt);
+  if (drag?.box && drag.end) updateBoxCount(drag.start, drag.end);
   last = now;
   const drawing=artLab.enabled?performance.now():0;
   draw();
@@ -3465,14 +4032,57 @@ for (const area of battleAreas) {
     console.assert(x > WORLD.minX && x < WORLD.maxX && y > WORLD.minY && y < WORLD.maxY, 'battle bounds outside world');
   }
 }
-// 개발용 화면에서만 시드와 난이도를 선택한다.
+// 시작 화면용 V2 단체 그림은 한 번만 그린다. 전투 유닛이나 난수를 사용하지 않는다.
+function drawStartParty() {
+  const p = $('party').getContext('2d'), renderer = characterRenderer;
+  const { width, height } = renderer.canvas;
+  renderer.canvas.width = renderer.canvas.height = 960;
+  for (const [role, x, y, size, yaw] of [
+    ['sniper', 389, 450, 780, -.5], ['mage', 1200, 448, 790, .48], ['warrior', 800, 517, 910, -.18]
+  ]) {
+    renderer.render(role, yaw, .12, .96);
+    const portrait = trainingArt[role] = document.createElement('canvas');
+    portrait.width = portrait.height = 360;
+    portrait.getContext('2d').drawImage(renderer.canvas, 80, 64, 800, 800, 0, 0, 360, 360);
+    const shadow = p.createRadialGradient(x, 0, 0, x, 0, size*.26);
+    shadow.addColorStop(0, '#031220cc');
+    shadow.addColorStop(1, '#03122000');
+    p.save();
+    p.translate(0, y+size*.34);
+    p.scale(1, .23);
+    p.fillStyle = shadow;
+    p.beginPath();
+    p.arc(x, 0, size*.26, 0, Math.PI*2);
+    p.fill();
+    p.restore();
+    p.drawImage(renderer.canvas, x-size/2, y-size/2, size, size);
+  }
+  renderer.canvas.width = width;
+  renderer.canvas.height = height;
+}
+if (characterRenderer && !artLab.enabled) drawStartParty();
+
 const cleanSeed = s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 const pre = { seed: '', level: 0 };
 function renderStart() {
-  pre.seed = cleanSeed($('seedIn').value) || '0';
-  const r = rollRun(pre.seed);
-  $('preTraits').innerHTML = r.traits.map((t, i) => `<li>${traitLine(i, t, r.stageTraits)}</li>`).join('');
-  [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.lv === pre.level));
+  const seed = cleanSeed($('seedIn').value) || '0';
+  // 난이도만 바꿀 때는 펼쳐 둔 지점 설명을 유지한다.
+  if (seed !== pre.seed) {
+    pre.seed = seed;
+    const r = rollRun(seed);
+    $('preTraits').innerHTML = r.traits.map((t, i) => {
+      const wave = i === FINAL ? null : r.stageTraits[i];
+      const name = wave && wave.name !== '없음' ? wave.name : '기본';
+      return `<li><details><summary><b>${wave ? (i+1)+'번' : '최종'}</b>
+        <span>${wave ? '<small>웨이브</small> '+name : '—'}</span><span><small>보스</small> ${t.name}</span></summary>
+        <div>${traitLine(i, t, r.stageTraits)}</div></details></li>`;
+    }).join('');
+  }
+  for (const b of $('levels').children) {
+    const active = +b.dataset.lv === pre.level;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', active);
+  }
   const cons = levelCons(pre.level), st = streakOf(pre.level);
   $('constraints').innerHTML = cons.map((c, i) => `<label${i === pre.level - 1 ? ' class="new"' : ''}><span><b>${c.name}</b> <small>${c.desc}</small></span></label>`).join('')
     || '<label><span><small>제약 없음</small></span></label>';

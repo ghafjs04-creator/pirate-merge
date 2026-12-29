@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#092137"/><stop offset=".33" stop-color="#297484"/>
+      <stop offset=".53" stop-color="#a7d5b7"/><stop offset=".65" stop-color="#ffe5a3"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff8cd"/><stop offset=".4" stop-color="#ffe3a1" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffd986" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#8e9958"/><stop offset=".45" stop-color="#38574b"/><stop offset="1" stop-color="#0c202c"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M0 0l-24 60 11-3-22 36 16-4-27 43 43-8v28h7v-28l39 8-25-44 15 5-21-37 11 5Z"/>
+      <path fill="#041c30" opacity=".36" d="M0 0l-24 60 11-3-22 36 16-4-27 43 43-8Z"/>
+    </g>
+    <g id="grove">
+      <use href="#pine" x="20" y="30"/><use href="#pine" x="100" y="20"/>
+      <use href="#pine" x="63"/><use href="#pine" x="142" y="44"/>
+    </g>
+    <g id="spire">
+      <path fill="#587582" d="M-16 0h32v90h-32z"/>
+      <path fill="#8aa39e" d="M-16 0H0v90h-16z"/>
+      <path fill="#234858" d="M-22 3 0-47 22 3Z"/>
+      <path fill="#458487" d="M-22 3 0-47V3Z"/>
+      <path fill="#ffda83" d="M-23 2h46v3h-46zM-1-46v-25l26 5-24 7v13zM-8 19h4v12h-4zm13 0h4v12H5z"/>
+    </g>
+    <path id="grass" d="M0 0l-16-27 20 15 2-29 7 26 23-16L18 0Z"/>
+    <path id="star" fill="#fff5c3" d="M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1000v900H0z"/>
+  <circle cx="485" cy="479" r="341" fill="url(#light)"/>
+  <circle cx="485" cy="479" r="99" fill="#fff4c9"/>
+  <g fill="#ffeec5" opacity=".28">
+    <path d="M0 315l111-16 93 12 162 4-241 13L0 353zM1000 217l-119 26-149 9 130 4 138-10zM164 383l205-10 98 8-117 2zM551 342l115-9 92 4-141 7z"/>
+  </g>
+  <path fill="#749fa1" d="M0 350l203 59 105-69 88 92 45-20 88 62 124-115 45 28 111-99 191 84v327H0Z"/>
+  <path fill="#c1cdb2" d="M308 340l-22 48 29-12 26 28 2-19 53 47zM653 359l-52 66 47-32 17 12zM809 288l-72 91 63-41 41 23z"/>
+  <path fill="#416f7b" d="M0 307l118 53 114 98 121 32 120 66 174-88 86-15 267-127v400H0Z"/>
+  <g transform="translate(762 387)">
+    <use href="#spire" transform="translate(-25 -28) scale(1.25)"/>
+    <use href="#spire" x="16" y="-5"/><use href="#spire" x="-67" y="14"/>
+    <path fill="#637e86" d="M-97 41H50v61H-97z"/>
+    <path stroke="#dcc68e" stroke-width="7" stroke-dasharray="8 5" d="M-97 41H50"/>
+    <use href="#spire" transform="translate(52 28) scale(.8)"/><use href="#spire" transform="translate(-99 35) scale(.8)"/>
+  </g>
+  <path fill="#305865" d="M0 354l182 81 122 135 218 14 130-112 131-27 217 34v284H0z"/>
+  <g fill="#23535a">
+    <use href="#grove" transform="translate(85 412) scale(1.35)"/><use href="#grove" transform="translate(739 420) scale(1.4)"/>
+  </g>
+  <path fill="#173e47" d="M0 473l278 134 324 30 398-193v335H0Z"/>
+  <g fill="#143b43">
+    <use href="#grove" transform="translate(-34 229) scale(2.5)"/><use href="#grove" transform="translate(812 238) scale(2.6)"/>
+  </g>
+  <path fill="url(#ground)" d="M0 744l130-46 174-21 175 13 157-17 231 28 133 57v142H0z"/>
+  <path fill="#9c9d64" opacity=".55" d="M149 726l152-23 74 17-134 29zM564 721l191-14 65 32-190-7zM271 781l210-51 150 25-118 12-69-9z"/>
+  <path fill="#132e35" d="M0 639l55 33 36 75 90 18 74 135H0zM1000 621l-69 94-112 53-95 132h276z"/>
+  <g fill="#09242c">
+    <use href="#grove" transform="translate(-153 502) scale(2.3)"/><use href="#grove" transform="translate(907 516) scale(2)"/>
+  </g>
+  <g><use href="#star" x="144" y="116"/><use href="#star" x="292" y="63"/><use href="#star" x="835" y="110"/><use href="#star" x="733" y="72"/><use href="#star" x="236" y="245"/><use href="#star" x="558" y="295"/></g>
+  <g fill="#59784a">
+    <use href="#grass" x="125" y="736"/><use href="#grass" x="815" y="714"/><use href="#grass" x="182" y="751"/>
+  </g>
+  <g fill="#183c39">
+    <use href="#grass" x="235" y="856"/><use href="#grass" x="699" y="870"/><use href="#grass" x="793" y="789"/>
+  </g>
+  <g fill="#ffda82">
+    <circle cx="102" cy="564" r="3"/><circle cx="135" cy="612" r="2"/><circle cx="168" cy="553" r="2"/>
+    <circle cx="874" cy="602" r="3"/><circle cx="906" cy="584" r="2"/><circle cx="318" cy="684" r="2"/>
+    <use href="#star" x="80" y="651"/><use href="#star" x="880" y="486"/><use href="#star" x="712" y="735"/>
+  </g>
+</svg>
